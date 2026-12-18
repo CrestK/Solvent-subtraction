@@ -1,0 +1,1302 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Etalon-Comb FSRS Delay Scan</title>
+<style>
+  /* Plain page: white, black text, system font, native controls. Layout only. */
+  :root { color-scheme: light; }
+  body { margin: 0; background: #fff; color: #000; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  main { max-width: 1240px; margin: 0 auto; padding-block: 16px 48px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  h2 { font-size: 17px; margin: 0 0 8px; }
+  h3 { font-size: 15px; margin: 14px 0 4px; }
+  p { margin: 0 0 8px; }
+  section { border-top: 1px solid #bbb; padding-block: 16px; }
+  fieldset { border: 1px solid #bbb; margin: 0; padding: 8px 12px 10px; min-width: 0; }
+  legend { font-weight: 600; padding: 0 4px; }
+  .caption { color: #333; font-size: 14px; max-width: 90ch; margin-top: 8px; }
+  .note { color: #555; font-size: 13px; }
+  .error { color: #b00000; font-weight: 600; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-block: 8px; }
+  .row input[type=number] { width: 6em; }
+  .row label { white-space: nowrap; }
+  .sliders { display: grid; grid-template-columns: max-content minmax(120px, 1fr) 8em max-content; gap: 6px 10px; align-items: center; margin-block: 8px; max-width: 860px; }
+  .sliders input[type=range] { width: 100%; margin: 0; }
+  .sliders input[type=number] { width: 100%; box-sizing: border-box; }
+  .sliders .unit { color: #444; font-size: 13px; }
+  .opts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 10px; align-items: center; margin-block: 8px; }
+  .opts input[type=number] { width: 9em; }
+  .ctl { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; min-width: 0; }
+  textarea { font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; width: 100%; box-sizing: border-box; }
+  input[aria-invalid=true], textarea[aria-invalid=true] { outline: 2px solid #b00000; }
+  .num { font-variant-numeric: tabular-nums; }
+  .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 24px; align-items: start; }
+  .split { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 16px 24px; align-items: start; }
+  .plotbox { min-width: 0; }
+  .plotbox canvas { display: block; width: 100%; cursor: crosshair; touch-action: pan-y; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; margin: 8px 0 2px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .tablewrap { overflow-x: auto; }
+  table { border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; width: 100%; }
+  th, td { border: 1px solid #ccc; padding: 4px 7px; text-align: right; white-space: nowrap; }
+  th { background: #f2f2f2; font-weight: 600; }
+  td.l, th.l { text-align: left; }
+  .eq { font-family: "Times New Roman", Times, serif; font-size: 17px; overflow-x: auto; margin: 4px 0 8px; padding-left: 1em; }
+  ol.eqs { padding-left: 1.6em; margin: 0; max-width: 100ch; }
+  ol.eqs > li { margin-block: 14px; }
+  ol.eqs > li > p:first-child { font-weight: 600; margin-bottom: 2px; }
+  ul.notes { max-width: 100ch; padding-left: 1.2em; margin: 0; }
+  ul.notes li { margin-block: 4px; }
+  #status { min-height: 1.45em; }
+  @media (max-width: 920px) { .split, .pair { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 560px) {
+    .sliders { grid-template-columns: minmax(0, 1fr) 6.5em max-content; }
+    .sliders label { grid-column: 1 / -1; margin-top: 4px; }
+    .opts { grid-template-columns: minmax(0, 1fr); }
+    th, td { padding: 3px 4px; }
+  }
+  :focus-visible { outline: 2px solid #000; outline-offset: 2px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+<h1>Etalon-comb FSRS delay scan</h1>
+<p>Simulates a femtosecond stimulated Raman (FSRS) scan in which a broadband probe is stepped in few-femtosecond steps
+across a picosecond Raman pump made by an etalon. Two pumps are run side by side: the etalon output with three comb teeth
+passed, and the same etalon with one tooth. The page draws the 2D map (Raman shift from the pixel calibration against
+delay), the time-integrated spectrum in mOD·ps, the delay trace of a band, and a delay-to-frequency transform at 6, 10 and
+15 fs steps: each pixel's trace is interpolated, given that pixel's Raman shift as its frequency, summed over pixels and
+Fourier transformed. Click a band on any plot to follow it. Everything recalculates as you type. Equations are at the bottom.</p>
+<noscript><p class="error">This page needs JavaScript.</p></noscript>
+
+<section id="inputs">
+  <h2>Pump, probe and sample</h2>
+  <div class="pair">
+    <fieldset>
+      <legend>Raman pump (etalon comb) and probe</legend>
+      <div class="sliders">
+        <label for="tauR">τ<sub>p</sub>, pump intensity decay</label><input type="range" id="tauR" min="0.1" max="3" step="0.05" autocomplete="off"><input type="number" id="tauN" step="any" autocomplete="off"><span class="unit">ps</span>
+        <label for="fsrR">Δν̃, tooth spacing (etalon FSR)</label><input type="range" id="fsrR" min="5" max="300" step="1" autocomplete="off"><input type="number" id="fsrN" step="any" autocomplete="off"><span class="unit">cm⁻¹</span>
+        <label for="sideR">side-tooth intensity</label><input type="range" id="sideR" min="0" max="1" step="0.01" autocomplete="off"><input type="number" id="sideN" step="any" autocomplete="off"><span class="unit">× centre</span>
+        <label for="probeR">probe length (FWHM)</label><input type="range" id="probeR" min="0" max="300" step="5" autocomplete="off"><input type="number" id="probeN" step="any" autocomplete="off"><span class="unit">fs</span>
+      </div>
+      <div class="row">
+        <label for="nTeeth">Teeth in the comb run</label>
+        <select id="nTeeth"><option value="3">3</option><option value="5">5</option><option value="7">7</option></select>
+        <span class="note">The other run always has 1 tooth (the same etalon behind a narrow band-pass filter).</span>
+      </div>
+      <div class="row">
+        <label for="lam0">Centre tooth</label><input type="number" id="lam0" step="any" autocomplete="off"><span class="note">nm (for the wavelengths and the etalon in the table)</span>
+      </div>
+      <div class="tablewrap"><table id="pumpTable"></table></div>
+    </fieldset>
+    <fieldset>
+      <legend>Delay scan, sample and detector</legend>
+      <div class="row">
+        <label for="t0N">Delays from</label><input type="number" id="t0N" step="any" autocomplete="off">
+        <label for="t1N">to</label><input type="number" id="t1N" step="any" autocomplete="off"><span class="note">ps (0 = pump onset)</span>
+      </div>
+      <div class="row">
+        <span>Steps</span>
+        <input type="number" id="st0" step="any" autocomplete="off" aria-label="step 1 (fs)">
+        <input type="number" id="st1" step="any" autocomplete="off" aria-label="step 2 (fs)">
+        <input type="number" id="st2" step="any" autocomplete="off" aria-label="step 3 (fs)"><span class="note">fs</span>
+      </div>
+      <div class="row">
+        <label for="noiseN">Noise</label><input type="number" id="noiseN" step="any" min="0" autocomplete="off"><span class="note">mOD rms on every pixel and delay (seeded, 0 = none)</span>
+      </div>
+      <label for="bandsT">Raman bands, one per line: position (cm⁻¹), peak gain (mOD), FWHM (cm⁻¹)</label>
+      <textarea id="bandsT" rows="8" spellcheck="false" autocomplete="off"></textarea>
+      <p class="note">Peak gain is the band's gain with a continuous pump at the centre tooth's peak intensity. The example uses the
+        band positions of cyclohexane; heights and widths are approximate.</p>
+      <div class="opts">
+        <label for="nPix">Pixels</label><input type="number" id="nPix" step="1" min="2" autocomplete="off">
+        <span>Calibration</span>
+        <div class="ctl"><span class="note">ν̃(<i>p</i>) = <i>c</i><sub>0</sub> + <i>c</i><sub>1</sub><i>p</i> + <i>c</i><sub>2</sub><i>p</i>² + <i>c</i><sub>3</sub><i>p</i>³ (cm⁻¹, Raman shift from the centre tooth, <i>p</i> = 0 … pixels − 1)</span></div>
+        <label for="c0">c<sub>0</sub></label><input type="number" id="c0" step="any" autocomplete="off">
+        <label for="c1">c<sub>1</sub></label><input type="number" id="c1" step="any" autocomplete="off">
+        <label for="c2">c<sub>2</sub></label><input type="number" id="c2" step="any" autocomplete="off">
+        <label for="c3">c<sub>3</sub></label><input type="number" id="c3" step="any" autocomplete="off">
+      </div>
+      <p id="calNote" class="note"></p>
+    </fieldset>
+  </div>
+  <div class="row"><button type="button" id="reset">Reset</button><span id="status" class="note" role="status"></span></div>
+  <p id="inErr" class="error" role="alert" hidden></p>
+</section>
+
+<section id="mapSec">
+  <h2>2D delay scan</h2>
+  <div class="row">
+    <label for="stepSel">Step</label><select id="stepSel"></select>
+    <label for="yAxis">y axis</label><select id="yAxis"><option value="shift">Raman shift (calibrated)</option><option value="pixel">pixel</option></select>
+    <label for="scaleSel">Colour scale</label><select id="scaleSel"><option value="shared">same for both maps</option><option value="own">each map its own</option></select>
+    <button type="button" id="mapFull">Full range</button>
+  </div>
+  <div class="pair">
+    <div>
+      <h3 id="combTitle">3 teeth</h3>
+      <div id="mapBoxC" class="plotbox"><canvas id="mapC" role="img" aria-label="Raman gain against delay and Raman shift, comb pump"></canvas></div>
+    </div>
+    <div>
+      <h3>1 tooth</h3>
+      <div id="mapBox1" class="plotbox"><canvas id="map1" role="img" aria-label="Raman gain against delay and Raman shift, one-tooth pump"></canvas></div>
+    </div>
+  </div>
+  <p class="note">Click to pick a band and a delay; drag a rectangle to zoom; double-click or “Full range” to zoom out.</p>
+  <p class="caption">Top strip: pump intensity |<i>E</i><sub>p</sub>(<i>t</i>)|² (grey) and the probe at the picked delay (red). Map: Raman gain
+    (red gain, blue loss). With one tooth each band rises with the probe and decays with τ<sub>p</sub>. With three teeth each band has
+    copies at ±Δν̃ (one per tooth), and every copy beats along the delay at Δν̃ and 2Δν̃, the period of the etalon's pulse train;
+    the beats are smoothed by the probe length.</p>
+</section>
+
+<section id="specSec">
+  <h2>Spectra</h2>
+  <div class="split">
+    <div>
+      <div class="row">
+        <label for="specSel">Spectrum</label>
+        <select id="specSel"><option value="int">time integral over the scan (mOD·ps)</option><option value="delay">at the picked delay (mOD)</option></select>
+        <button type="button" id="specFull">Full range</button>
+        <button type="button" id="specZoom">Zoom to the picked band</button>
+      </div>
+      <div class="legend" aria-hidden="true">
+        <span><svg width="26" height="10"><line x1="0" y1="5" x2="26" y2="5" stroke="#1f5fbf" stroke-width="1.5"/></svg><span id="lgComb">3 teeth</span></span>
+        <span><svg width="26" height="10"><line x1="0" y1="5" x2="26" y2="5" stroke="#000" stroke-width="1.5"/></svg>1 tooth</span>
+        <span><svg width="26" height="10"><line x1="13" y1="0" x2="13" y2="10" stroke="#888" stroke-width="1" stroke-dasharray="3 2"/></svg>picked band</span>
+      </div>
+      <div id="specBox" class="plotbox"><canvas id="specCanvas" role="img" aria-label="Time-integrated FSRS spectra"></canvas></div>
+      <p class="note">Drag to zoom (the maps and the transform follow), double-click to zoom out, click to pick a band.</p>
+      <p class="caption" id="specCaption"></p>
+    </div>
+    <div>
+      <h3>Time integral at the picked band</h3>
+      <div class="tablewrap"><table id="intTable"></table></div>
+      <p class="note" id="intNote"></p>
+    </div>
+  </div>
+</section>
+
+<section id="sliceSec">
+  <h2>Delay trace of a band</h2>
+  <div class="row">
+    <label for="bandN">Band at</label><input type="number" id="bandN" step="any" autocomplete="off"><span class="note">cm⁻¹</span>
+    <span id="bandInfo" class="note"></span>
+    <button type="button" id="sliceFull">Full range</button>
+  </div>
+  <div class="legend" aria-hidden="true">
+    <span><svg width="26" height="10"><line x1="0" y1="5" x2="26" y2="5" stroke="#1f5fbf" stroke-width="1.5"/><circle cx="13" cy="5" r="2.5" fill="#1f5fbf"/></svg><span id="lgComb2">3 teeth</span></span>
+    <span><svg width="26" height="10"><line x1="0" y1="5" x2="26" y2="5" stroke="#000" stroke-width="1.5"/><circle cx="13" cy="5" r="2.5" fill="#000"/></svg>1 tooth</span>
+    <span class="note">lines: 1 fs model; dots: measured points at the chosen step</span>
+  </div>
+  <div id="sliceBox" class="plotbox"><canvas id="sliceCanvas" role="img" aria-label="Raman gain of one pixel against delay"></canvas></div>
+  <p class="caption">One pixel against delay. With one tooth: a rise as wide as the probe, then e<sup>−τ/τ<sub>p</sub></sup>. With three
+    teeth the probe meets the etalon's pulse train, and the gain oscillates with the round-trip time 1/(<i>c</i>Δν̃) and its half;
+    at the side copies it can go negative.</p>
+</section>
+
+<section id="tfSec">
+  <h2>Delay → frequency</h2>
+  <p>For every pixel <i>p</i>: interpolate its delay trace onto a fine grid (natural cubic spline), multiply it by
+    e<sup><i>i</i>2π<i>c</i>ν̃<sub><i>p</i></sub><i>t</i></sup> with ν̃<sub><i>p</i></sub> the pixel's Raman shift from the calibration,
+    sum over pixels and Fourier transform. The result is a spectrum from the delay scan alone, done here for each step size.</p>
+  <div class="row">
+    <label for="tfPump">Pump</label><select id="tfPump"><option value="comb">3 teeth</option><option value="one">1 tooth</option></select>
+    <label for="tfDt">Interpolate to</label><input type="number" id="tfDt" step="any" min="0.05" autocomplete="off"><span class="note">fs</span>
+    <label for="tfShow">Show</label><select id="tfShow"><option value="re">real part</option><option value="abs">magnitude</option></select>
+    <label><input type="checkbox" id="tfRaw"> also without interpolation (dashed)</label>
+    <button type="button" id="tfFull">Full range</button>
+    <button type="button" id="tfZoom">Zoom to the picked band</button>
+  </div>
+  <div class="split">
+    <div>
+      <h3>Each pixel's transform, placed at its own Raman shift</h3>
+      <div id="shBox" class="plotbox"><canvas id="shCanvas" role="img" aria-label="Per-pixel Fourier transform of the delay trace against frequency"></canvas></div>
+      <p class="caption">Row = pixel (y, its Raman shift), x = beat frequency + the pixel's Raman shift, colour = |<i>F</i><sub><i>p</i></sub>|
+        at the chosen step. Peaks on the dashed diagonal do not beat; peaks off it are the comb beats, Δν̃ and 2Δν̃ away.</p>
+    </div>
+    <div>
+      <h3>Sum over pixels</h3>
+      <div class="legend" aria-hidden="true" id="tfLegend"></div>
+      <div id="tfBox" class="plotbox"><canvas id="tfCanvas" role="img" aria-label="Spectra from the delay scan at three step sizes"></canvas></div>
+      <p class="caption" id="tfCaption"></p>
+    </div>
+  </div>
+  <div class="tablewrap"><table id="tfTable"></table></div>
+  <p class="note" id="tfTableNote"></p>
+  <p class="note" id="tfNote"></p>
+</section>
+
+<section id="dlSec">
+  <h2>Downloads</h2>
+  <div class="row">
+    <button type="button" id="dlScan">2D maps, spectra and traces at the chosen step (.itx)</button>
+    <button type="button" id="dlTf">Delay → frequency spectra (.itx)</button>
+  </div>
+  <p class="note" id="dlNote">Igor text. The maps are 2D waves, rows = delay (x scaled in fs), columns = pixel; <code>ramanShift</code> holds the
+    calibration for every pixel. The parameters are in each wave's note.</p>
+</section>
+
+<section id="equations">
+  <h2>Model and equations</h2>
+  <ol class="eqs">
+    <li>
+      <p>Raman pump: etalon comb with N teeth passed</p>
+      <div class="eq"><i>E</i><sub>p</sub>(<i>t</i>) = θ(<i>t</i>) e<sup>−<i>t</i>/2τ<sub>p</sub></sup> Σ<sub><i>j</i></sub> <i>a<sub>j</sub></i> e<sup>−<i>i</i>(ω<sub>0</sub> + <i>j</i>Δω)<i>t</i></sup>,&emsp; <i>a<sub>j</sub></i> = <i>r</i><sup><i>j</i>²/2</sup>,&emsp; Δω = 2π<i>c</i>Δν̃</div>
+      <p class="note">An etalon's transmission is a sum of Lorentzian teeth, so a filter that keeps teeth <i>j</i> = −(N−1)/2 … (N−1)/2
+        leaves exactly this field: a sharp rise (the input pulse, taken as instant) and a field decay 2τ<sub>p</sub> (intensity τ<sub>p</sub>).
+        <i>r</i> is the side-tooth intensity (a Gaussian input spectrum gives <i>r</i>⁴ for the next teeth); the teeth are in phase
+        (transform-limited input). The 1-tooth run keeps <i>a</i><sub>0</sub> = 1 only. Tooth FWHM 1/(2π<i>c</i>τ<sub>p</sub>) = 5.3 cm⁻¹ at 1 ps;
+        round trip <i>t</i><sub>rt</sub> = 1/(<i>c</i>Δν̃); reflectivity <i>R</i> = e<sup>−<i>t</i><sub>rt</sub>/2τ<sub>p</sub></sup>;
+        finesse π√<i>R</i>/(1 − <i>R</i>); thickness 1/(2<i>n</i>Δν̃) with <i>n</i> = 1.4533 (fused silica).</p>
+    </li>
+    <li>
+      <p>Raman gain for a probe arriving at τ</p>
+      <div class="eq"><i>G</i><sub>δ</sub>(ν̃, τ) = Σ<sub><i>k</i></sub> <i>A<sub>k</sub></i> γ<sub><i>k</i></sub> Re ∫<sub>0</sub><sup>∞</sup> <i>E</i><sub>p</sub>(τ + <i>s</i>) <i>E</i><sub>p</sub>*(τ) e<sup>(<i>i x<sub>k</sub></i> − γ<sub><i>k</i></sub>)<i>s</i></sup> d<i>s</i>,&emsp; <i>x<sub>k</sub></i> = 2π<i>c</i>(Ω̃<sub><i>k</i></sub> − ν̃),&emsp; γ<sub><i>k</i></sub> = π<i>c</i>Γ̃<sub><i>k</i></sub></div>
+      <p class="note">The probe (broadband, flat spectrum) and the pump at the moment it arrives start the vibrational coherence; the pump
+        that follows reads it out for <i>s</i> &gt; 0. ν̃ is the probe pixel's Raman shift from the centre tooth, Ω̃<sub><i>k</i></sub>, Γ̃<sub><i>k</i></sub>
+        and <i>A<sub>k</sub></i> the band position, FWHM and peak gain. Gain in mOD, small-signal (linear in pump intensity); the probe's
+        own spectrum cancels in the ratio.</p>
+    </li>
+    <li>
+      <p>Closed form: one term per tooth difference <i>d</i> = <i>j</i> − <i>l</i></p>
+      <div class="eq"><i>G</i><sub>δ</sub>(ν̃, τ) = Re Σ<sub><i>d</i></sub> <i>C<sub>d</sub></i>(ν̃) θ(τ) e<sup>−τ/τ<sub>p</sub></sup> e<sup>−<i>i d</i>Δωτ</sup>,&emsp;
+        <i>C<sub>d</sub></i>(ν̃) = Σ<sub><i>k</i></sub> <i>A<sub>k</sub></i>γ<sub><i>k</i></sub> Σ<sub><i>j</i>−<i>l</i>=<i>d</i></sub> <i>a<sub>j</sub>a<sub>l</sub></i> / [γ<sub><i>k</i></sub> + 1/2τ<sub>p</sub> − <i>i</i>(<i>x<sub>k</sub></i> − <i>j</i>Δω)]</div>
+      <p class="note">Tooth <i>j</i> puts a copy of band <i>k</i> at ν̃ = Ω̃<sub><i>k</i></sub> − <i>j</i>Δν̃ (the bluer tooth gives the lower apparent shift),
+        Lorentzian with FWHM Γ̃<sub><i>k</i></sub> + 1/(2π<i>c</i>τ<sub>p</sub>). Terms with <i>d</i> ≠ 0 (coherence started by tooth <i>l</i>,
+        read out by tooth <i>j</i>) oscillate along the delay at <i>d</i>Δν̃.</p>
+    </li>
+    <li>
+      <p>Probe of finite length</p>
+      <div class="eq"><i>G</i>(ν̃, τ) = ∫ <i>g</i>(τ′) <i>G</i><sub>δ</sub>(ν̃, τ − τ′) dτ′ = Re Σ<sub><i>d</i></sub> <i>C<sub>d</sub></i>(ν̃) <i>f<sub>d</sub></i>(τ),&emsp;
+        <i>f<sub>d</sub></i>(τ) = ∫<sub>0</sub><sup>∞</sup> e<sup>−<i>z<sub>d</sub>u</i></sup> <i>g</i>(τ − <i>u</i>) d<i>u</i>,&emsp; <i>z<sub>d</sub></i> = 1/τ<sub>p</sub> + <i>i d</i>Δω</div>
+      <p class="note"><i>g</i> is a Gaussian of area 1 and the probe's FWHM (σ = FWHM/2.355): the probe's arrival is spread over its length.
+        <i>f<sub>d</sub></i> is integrated by Simpson's rule. Well after the rise, <i>f<sub>d</sub></i> = e<sup><i>z<sub>d</sub></i>²σ²/2 − <i>z<sub>d</sub></i>τ</sup>:
+        the beats are damped by e<sup>−(<i>d</i>Δωσ)²/2</sup> (0.92 and 0.73 for 50 and 100 cm⁻¹ with a 100 fs probe).</p>
+    </li>
+    <li>
+      <p>Time integral</p>
+      <div class="eq">∫ <i>G</i> dτ = Re Σ<sub><i>d</i></sub> <i>C<sub>d</sub></i>(ν̃) / <i>z<sub>d</sub></i>&emsp; (mOD·ps; the page sums the measured points by the trapezoid rule)</div>
+      <p class="note">The <i>d</i> = 0 term gives one copy per tooth, with heights in the ratio <i>a<sub>j</sub></i>²; the beating terms are cut by
+        1/|1 + <i>i d</i>Δωτ<sub>p</sub>| (1/9.5 at Δν̃ = 50 cm⁻¹, τ<sub>p</sub> = 1 ps). A scan that stops at τ<sub>end</sub> misses e<sup>−τ<sub>end</sub>/τ<sub>p</sub></sup> of it.</p>
+    </li>
+    <li>
+      <p>Delay → frequency</p>
+      <div class="eq"><i>T</i>(ν) = <i>c</i> ∫ d<i>t</i> e<sup>−<i>i</i>2π<i>c</i>ν<i>t</i></sup> Σ<sub><i>p</i></sub> Δν̃<sub><i>p</i></sub> <i>G<sub>p</sub></i>(<i>t</i>) e<sup><i>i</i>2π<i>c</i>ν̃<sub><i>p</i></sub><i>t</i></sup> = Σ<sub><i>p</i></sub> Δν̃<sub><i>p</i></sub> <i>c F<sub>p</sub></i>(ν − ν̃<sub><i>p</i></sub>),&emsp; <i>F<sub>p</sub></i>(<i>f</i>) = ∫ <i>G<sub>p</sub></i>(<i>t</i>) e<sup>−<i>i</i>2π<i>cft</i></sup> d<i>t</i></div>
+      <p class="note"><i>G<sub>p</sub></i>(<i>t</i>) is pixel <i>p</i>'s trace, interpolated by a natural cubic spline; Δν̃<sub><i>p</i></sub> its width in cm⁻¹;
+        <i>t</i> = 0 is the pump onset. Units: a gain that does not change with delay comes back unchanged (mOD). A band that switches on at
+        <i>t</i> = 0 and decays with τ<sub>p</sub> comes back as a Lorentzian of FWHM 1/(π<i>c</i>τ<sub>p</sub>) (10.6 cm⁻¹ at 1 ps) convolved with the band, with
+        half the area (a one-sided transform), plus a dispersive imaginary part. The traces are real, so a beat at <i>d</i>Δν̃ appears at both
+        ν̃<sub><i>p</i></sub> + <i>d</i>Δν̃ and ν̃<sub><i>p</i></sub> − <i>d</i>Δν̃. The copy of tooth <i>j</i> (pixel Ω̃ − <i>j</i>Δν̃) started by tooth <i>l</i>
+        beats at (<i>j</i> − <i>l</i>)Δν̃ and lands on Ω̃ − <i>l</i>Δν̃ and on the mirror Ω̃ − (2<i>j</i> − <i>l</i>)Δν̃: N teeth give 3N − 2 peaks, Δν̃ apart
+        (7 for three teeth, Ω̃ + <i>k</i>Δν̃ with <i>k</i> = −3 … 3), against N copies in the time integral.</p>
+    </li>
+    <li>
+      <p>Step size and sampling</p>
+      <div class="eq">complex window 1/(<i>c</i>Δτ),&emsp; real-signal Nyquist 1/(2<i>c</i>Δτ):&emsp; 5560, 3336, 2224 cm⁻¹ and 2780, 1668, 1112 cm⁻¹ for Δτ = 6, 10, 15 fs</div>
+      <p class="note">Each trace holds only the slow part (|<i>f</i>| ≲ (N − 1)Δν̃ plus the rise), which every step here samples well; the pixel
+        frequency is added on the fine grid, so nothing folds. Added on the measured grid instead (“without interpolation”), the complex
+        sum repeats every 1/(<i>c</i>Δτ): the band region must fit inside that window, and with a real carrier (cos) inside 1/(2<i>c</i>Δτ).</p>
+    </li>
+    <li>
+      <p>Calibration</p>
+      <div class="eq">ν̃(<i>p</i>) = <i>c</i><sub>0</sub> + <i>c</i><sub>1</sub><i>p</i> + <i>c</i><sub>2</sub><i>p</i>² + <i>c</i><sub>3</sub><i>p</i>³</div>
+      <p class="note">The default is the cubic fit (within 0.13 cm⁻¹) of a grating linear in wavelength: 800 nm centre tooth, pixel 0 at 810 nm,
+        0.11 nm per pixel, 1340 pixels, 154–2054 cm⁻¹. Each pixel samples the spectrum at its own shift (no spectrometer slit function).</p>
+    </li>
+  </ol>
+  <h3>Not in the model</h3>
+  <ul class="notes">
+    <li>Probe chirp: the probe is a broadband pulse whose arrival is spread over its length; a chirped white light would also tilt the map
+      (time zero changing with pixel).</li>
+    <li>The rise of the etalon output (as long as the input pulse) is taken as instant; the probe length smooths it.</li>
+    <li>Pump depletion, cross-phase modulation and other probe–pump artefacts near time zero; electronic resonance; solvent background.</li>
+    <li>Spectral phase between the teeth (a chirped input pulse would shift the beats).</li>
+  </ul>
+</section>
+</main>
+
+<script id="core">
+"use strict";
+/* Numerical core: pure functions, no DOM. tests/validate.mjs runs this script in Node.
+   Units: time in fs, wavenumbers in cm⁻¹, Raman gain in mOD. */
+const C_CM_FS = 2.99792458e-5;             // speed of light (cm/fs)
+const RAD_PER_CM = 2 * Math.PI * C_CM_FS;  // angular frequency (rad/fs) of 1 cm⁻¹
+const FWHM_PER_SIGMA = 2 * Math.sqrt(2 * Math.LN2);
+const N_SILICA = 1.4533;                   // fused silica near 800 nm (only for the etalon thickness in the table)
+const DEFAULT_CAL = [154.4525, 1.674554, -2.206084e-4, 2.200052e-8]; // cubic fit: 800 nm centre tooth, pixel 0 at 810 nm, 0.11 nm per pixel
+const CYCLOHEXANE = [[384, 0.32, 6], [426, 0.4, 6], [801, 4, 6.5], [1028, 1.8, 7], [1157, 0.48, 7], [1266, 1.44, 8], [1347, 0.24, 8], [1444, 2.2, 9]];
+
+/* ---------- pump: etalon comb, N teeth passed ---------- */
+// teeth j = −h … h; field amplitude a_j = r^(j²/2): intensity r for the first side teeth, r⁴ for the next (Gaussian input spectrum)
+function combTeeth(n, sideI) {
+  const h = (n - 1) / 2, out = [];
+  for (let j = -h; j <= h; j++) out.push({ j, a: j === 0 ? 1 : Math.pow(sideI, j * j / 2) });
+  return out;
+}
+// the etalon that gives a tooth spacing fsr (cm⁻¹) and an intensity decay τ_p (fs)
+function etalonNumbers(tauP, fsr, lambda0) {
+  const trt = 1 / (C_CM_FS * fsr), R = Math.exp(-trt / (2 * tauP)), finesse = Math.PI * Math.sqrt(R) / (1 - R), nu0 = 1e7 / lambda0;
+  return {
+    trt, R, finesse, toothFwhm: fsr / finesse, toothFwhmLor: 1 / (2 * Math.PI * C_CM_FS * tauP), thicknessUm: 1e4 / (2 * N_SILICA * fsr),
+    wavelength: j => 1e7 / (nu0 + j * fsr),
+  };
+}
+// |E_p(t)|², the centre tooth's peak intensity = 1
+function pumpIntensity(t, P) {
+  if (t < 0) return 0;
+  const dw = RAD_PER_CM * P.fsr; let re = 0, im = 0;
+  for (const q of P.teeth) { re += q.a * Math.cos(q.j * dw * t); im -= q.a * Math.sin(q.j * dw * t); }
+  return Math.exp(-t / P.tauP) * (re * re + im * im);
+}
+function teethDiffs(P) { const js = P.teeth.map(q => q.j), m = Math.max(...js) - Math.min(...js), ds = []; for (let d = -m; d <= m; d++) ds.push(d); return ds; }
+
+/* ---------- delay dependence: f_d(τ) = ∫₀^∞ e^(−z u) g(τ − u) du, z = 1/τ_p + iω, g = probe (Gaussian, area 1) ---------- */
+function envelopeTerm(tau, tauP, w, probeFwhm) {
+  const n = tau.length, re = new Float64Array(n), im = new Float64Array(n), a = 1 / tauP;
+  if (!(probeFwhm > 0)) {
+    for (let i = 0; i < n; i++) if (tau[i] >= 0) { const e = Math.exp(-a * tau[i]) * (tau[i] === 0 ? 0.5 : 1); re[i] = e * Math.cos(w * tau[i]); im[i] = -e * Math.sin(w * tau[i]); }
+    return { re, im };
+  }
+  const s = probeFwhm / FWHM_PER_SIGMA, norm = 1 / (s * Math.sqrt(2 * Math.PI)), span = 8.5 * s;
+  const h = Math.min(s / 16, w > 0 ? 2 * Math.PI / w / 32 : Infinity);
+  for (let i = 0; i < n; i++) {
+    const t = tau[i], u0 = Math.max(0, t - span), u1 = t + span;
+    if (u1 <= 0) continue;
+    let m = Math.ceil((u1 - u0) / h); if (m % 2) m++;
+    const du = (u1 - u0) / m, ed = Math.exp(-a * du), sr = ed * Math.cos(w * du), si = -ed * Math.sin(w * du), e0 = Math.exp(-a * u0);
+    let er = e0 * Math.cos(w * u0), ei = -e0 * Math.sin(w * u0), accR = 0, accI = 0;   // e^(−z u) by recurrence
+    for (let k = 0; k <= m; k++) {
+      const v = t - (u0 + k * du), g = Math.exp(-v * v / (2 * s * s)), c = k === 0 || k === m ? 1 : k % 2 ? 4 : 2;
+      accR += c * g * er; accI += c * g * ei;
+      const nr = er * sr - ei * si; ei = er * si + ei * sr; er = nr;
+    }
+    re[i] = accR * du / 3 * norm; im[i] = accI * du / 3 * norm;
+  }
+  return { re, im };
+}
+function envelopeTerms(tau, P) {
+  const ds = teethDiffs(P), dw = RAD_PER_CM * P.fsr, out = { ds, re: [], im: [] }, cache = new Map();
+  for (const d of ds) {
+    const key = Math.abs(d);
+    if (!cache.has(key)) cache.set(key, envelopeTerm(tau, P.tauP, key * dw, P.probe));
+    const e = cache.get(key);
+    out.re.push(e.re); out.im.push(d >= 0 ? e.im : e.im.map(v => -v));   // f_(−d) = f_d*
+  }
+  return out;
+}
+
+/* ---------- spectral dependence: C_d(ν̃) = Σ_k A_k γ_k Σ_(j−l=d) a_j a_l / (γ_k + 1/2τ_p − i(x_k − jΔω)), x_k = 2πc(Ω_k − ν̃) ---------- */
+function lineCoefficients(shifts, P) {
+  const ds = teethDiffs(P), np = shifts.length, dw = RAD_PER_CM * P.fsr, kap = 1 / (2 * P.tauP);
+  const re = ds.map(() => new Float64Array(np)), im = ds.map(() => new Float64Array(np)), d0 = ds[0];
+  for (const b of P.bands) {
+    const g = Math.PI * C_CM_FS * b.fwhm, Ag = b.gain * g, gk = g + kap;
+    for (const q of P.teeth) {
+      for (let p = 0; p < np; p++) {
+        const x = RAD_PER_CM * (b.pos - shifts[p]) - q.j * dw, den = gk * gk + x * x, br = Ag * gk / den, bi = Ag * x / den;
+        for (const r of P.teeth) { const k = q.j - r.j - d0, c = q.a * r.a; re[k][p] += c * br; im[k][p] += c * bi; }
+      }
+    }
+  }
+  return { ds, re, im };
+}
+// Raman gain G (mOD), stored pixel by pixel: G[p·nt + n]; optional Gaussian noise (mOD rms) from a seeded generator
+function scanMap(P, shifts, tau, opt) {
+  const E = envelopeTerms(tau, P), C = lineCoefficients(shifts, P), np = shifts.length, nt = tau.length, G = new Float64Array(np * nt);
+  for (let p = 0; p < np; p++) {
+    const row = p * nt;
+    for (let d = 0; d < E.ds.length; d++) {
+      const cr = C.re[d][p], ci = C.im[d][p], fr = E.re[d], fi = E.im[d];
+      if (cr === 0 && ci === 0) continue;
+      for (let n = 0; n < nt; n++) G[row + n] += cr * fr[n] - ci * fi[n];
+    }
+  }
+  const noise = opt && opt.noise > 0 ? opt.noise : 0;
+  if (noise) { const rnd = gaussRand(opt.seed || 1); for (let i = 0; i < G.length; i++) G[i] += noise * rnd(); }
+  return { G, np, nt, tau, shifts };
+}
+function traceOf(map, p) { return map.G.subarray(p * map.nt, (p + 1) * map.nt); }
+// model trace of one pixel on any delay grid (no noise), from envelopeTerms and lineCoefficients
+function modelTrace(E, C, p) {
+  const nt = E.re[0].length, out = new Float64Array(nt);
+  for (let d = 0; d < E.ds.length; d++) { const cr = C.re[d][p], ci = C.im[d][p], fr = E.re[d], fi = E.im[d]; for (let n = 0; n < nt; n++) out[n] += cr * fr[n] - ci * fi[n]; }
+  return out;
+}
+// ∫ G dτ by the trapezoid rule over the measured delays (mOD·ps)
+function timeIntegral(map) {
+  const out = new Float64Array(map.np), t = map.tau;
+  for (let p = 0; p < map.np; p++) {
+    const y = traceOf(map, p); let s = 0;
+    for (let n = 1; n < map.nt; n++) s += 0.5 * (y[n] + y[n - 1]) * (t[n] - t[n - 1]);
+    out[p] = s / 1000;
+  }
+  return out;
+}
+// the same integral over all delays, closed form: Re Σ_d C_d / z_d (mOD·ps)
+function timeIntegralExact(shifts, P) {
+  const C = lineCoefficients(shifts, P), a = 1 / P.tauP, dw = RAD_PER_CM * P.fsr, out = new Float64Array(shifts.length);
+  C.ds.forEach((d, k) => {
+    const zr = a, zi = d * dw, den = zr * zr + zi * zi;
+    for (let p = 0; p < shifts.length; p++) out[p] += (C.re[k][p] * zr + C.im[k][p] * zi) / den / 1000;
+  });
+  return out;
+}
+
+/* ---------- axes ---------- */
+function calShifts(cal, n) { const y = new Float64Array(n); for (let p = 0; p < n; p++) y[p] = cal[0] + p * (cal[1] + p * (cal[2] + p * cal[3])); return y; }
+function isMonotonic(y) { let up = true, down = true; for (let i = 1; i < y.length; i++) { if (!(y[i] > y[i - 1])) up = false; if (!(y[i] < y[i - 1])) down = false; } return up || down; }
+function delayGrid(t0, t1, step) { const n = Math.floor((t1 - t0) / step + 1e-9) + 1, t = new Float64Array(n); for (let i = 0; i < n; i++) t[i] = t0 + i * step; return t; }
+function pixelWidths(shifts) {
+  const n = shifts.length, w = new Float64Array(n);
+  for (let p = 0; p < n; p++) w[p] = n === 1 ? 1 : Math.abs(shifts[Math.min(n - 1, p + 1)] - shifts[Math.max(0, p - 1)]) / (p === 0 || p === n - 1 ? 1 : 2);
+  return w;
+}
+function nearestIndex(arr, v) { // arr monotonic
+  const n = arr.length, up = arr[n - 1] >= arr[0];
+  let lo = 0, hi = n - 1;
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if ((arr[mid] <= v) === up) lo = mid; else hi = mid; }
+  return Math.abs(arr[hi] - v) < Math.abs(arr[lo] - v) ? hi : lo;
+}
+
+/* ---------- natural cubic spline on an evenly spaced grid ---------- */
+function splineUniform(y) { // second derivatives × h²
+  const n = y.length, m = new Float64Array(n);
+  if (n < 3) return m;
+  const c = new Float64Array(n), d = new Float64Array(n);
+  for (let i = 1; i < n - 1; i++) { const r = 6 * (y[i + 1] - 2 * y[i] + y[i - 1]), den = 4 - c[i - 1]; c[i] = 1 / den; d[i] = (r - d[i - 1]) / den; }
+  for (let i = n - 2; i >= 1; i--) m[i] = d[i] - c[i] * m[i + 1];
+  return m;
+}
+// the spline through y (points t0 + i·h) at t0 + k·dt, k = 0 … K − 1
+function splineResample(y, h, dt, K, out) {
+  const m = splineUniform(y), n = y.length;
+  out = out || new Float64Array(K);
+  for (let k = 0; k < K; k++) {
+    const u = k * dt / h; let i = Math.floor(u); if (i >= n - 1) i = n - 2; if (i < 0) i = 0;
+    const B = u - i, A = 1 - B;
+    out[k] = A * y[i] + B * y[i + 1] + ((A * A * A - A) * m[i] + (B * B * B - B) * m[i + 1]) / 6;
+  }
+  return out;
+}
+
+/* ---------- FFT ---------- */
+const fftTables = new Map();
+function fft(re, im, inverse) { // in place, length a power of two
+  const n = re.length;
+  for (let i = 1, j = 0; i < n; i++) {
+    let bit = n >> 1;
+    for (; j & bit; bit >>= 1) j ^= bit;
+    j ^= bit;
+    if (i < j) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; }
+  }
+  let tab = fftTables.get(n);
+  if (!tab) {
+    tab = { c: new Float64Array(n >> 1), s: new Float64Array(n >> 1) };
+    for (let k = 0; k < n >> 1; k++) { tab.c[k] = Math.cos(2 * Math.PI * k / n); tab.s[k] = Math.sin(2 * Math.PI * k / n); }
+    fftTables.set(n, tab);
+  }
+  const sgn = inverse ? 1 : -1;
+  for (let len = 2; len <= n; len <<= 1) {
+    const half = len >> 1, step = n / len;
+    for (let i = 0; i < n; i += len) {
+      for (let k = 0; k < half; k++) {
+        const wr = tab.c[k * step], wi = sgn * tab.s[k * step], a = i + k, b = a + half;
+        const xr = re[b] * wr - im[b] * wi, xi = re[b] * wi + im[b] * wr;
+        re[b] = re[a] - xr; im[b] = im[a] - xi; re[a] += xr; im[a] += xi;
+      }
+    }
+  }
+  if (inverse) for (let i = 0; i < n; i++) { re[i] /= n; im[i] /= n; }
+}
+function nextPow2(n) { let k = 1; while (k < n) k *= 2; return k; }
+
+/* ---------- delay → frequency ----------
+   T(ν) = c ∫ dt e^(−i2πcνt) Σ_p Δν̃_p G_p(t) e^(+i2πcν̃_p t)   (mOD: a gain that does not change with delay comes back unchanged)
+   opt.dt > 0: each trace is first put on a grid of step dt by a natural cubic spline; opt.dt = 0: the measured delays.
+   opt.carrier "complex" (default) or "cos" (real carrier, folds at 1/2cΔt). ν from opt.nuLo to opt.nuHi, bins ≤ opt.bin cm⁻¹ */
+function timeToFrequency(map, opt) {
+  const tau = map.tau, nt = map.nt, step = tau[1] - tau[0], t0 = tau[0];
+  const fine = opt.dt > 0, dt = fine ? opt.dt : step, M = fine ? Math.floor((tau[nt - 1] - t0) / dt + 1e-9) + 1 : nt;
+  const N = nextPow2(Math.max(M, Math.ceil(1 / (C_CM_FS * dt * (opt.bin || 1))))), sr = new Float64Array(N), si = new Float64Array(N);
+  const wpx = pixelWidths(map.shifts), buf = new Float64Array(M), real = opt.carrier === "cos";
+  for (let p = 0; p < map.np; p++) {
+    const y = traceOf(map, p), v = fine ? splineResample(y, step, dt, M, buf) : y, ph = RAD_PER_CM * map.shifts[p];
+    const cr = Math.cos(ph * dt), ci = Math.sin(ph * dt), w = wpx[p];
+    let er = Math.cos(ph * t0), ei = Math.sin(ph * t0);
+    for (let m = 0; m < M; m++) {
+      sr[m] += w * v[m] * er; if (!real) si[m] += w * v[m] * ei;
+      const nr = er * cr - ei * ci; ei = er * ci + ei * cr; er = nr;
+    }
+  }
+  fft(sr, si, false);
+  const dnu = 1 / (C_CM_FS * N * dt), k0 = Math.ceil(opt.nuLo / dnu - 1e-9), k1 = Math.floor(opt.nuHi / dnu + 1e-9), K = Math.max(0, k1 - k0 + 1);
+  const nu = new Float64Array(K), re = new Float64Array(K), im = new Float64Array(K), sc = C_CM_FS * dt * (real ? 2 : 1);
+  for (let i = 0; i < K; i++) {
+    const k = k0 + i, idx = ((k % N) + N) % N, f = k * dnu, ph = RAD_PER_CM * f * t0, c = Math.cos(ph), s = Math.sin(ph);
+    nu[i] = f; re[i] = sc * (sr[idx] * c + si[idx] * s); im[i] = sc * (si[idx] * c - sr[idx] * s);   // × e^(−i2πcν t0): t = 0 (pump onset) is the origin
+  }
+  return { nu, re, im, dnu, N, M, dt, window: 1 / (C_CM_FS * dt) };
+}
+// |F_p(f)| of each pixel's measured trace, placed at ν = ν̃_p + f, on a common ν grid; rows are bins of adjacent pixels
+function shearedMap(map, opt) {
+  const nRows = Math.min(opt.rows || 300, map.np), nt = map.nt, step = map.tau[1] - map.tau[0];
+  const N = nextPow2(Math.max(2 * nt, Math.ceil(1 / (C_CM_FS * step * (opt.bin || 1))))), dnu = 1 / (C_CM_FS * N * step);
+  const nNu = opt.nNu || 600, nu = new Float64Array(nNu), Z = new Float64Array(nRows * nNu), rowShift = new Float64Array(nRows);
+  for (let j = 0; j < nNu; j++) nu[j] = opt.nuLo + (opt.nuHi - opt.nuLo) * j / (nNu - 1);
+  const re = new Float64Array(N), im = new Float64Array(N), sc = C_CM_FS * step;
+  for (let r = 0; r < nRows; r++) {
+    const pa = Math.floor(r * map.np / nRows), pb = Math.max(pa + 1, Math.floor((r + 1) * map.np / nRows)), w = 1 / (pb - pa);
+    re.fill(0); im.fill(0); let ys = 0;
+    for (let p = pa; p < pb; p++) { const y = traceOf(map, p); for (let n = 0; n < nt; n++) re[n] += y[n] * w; ys += map.shifts[p] * w; }
+    rowShift[r] = ys;
+    fft(re, im, false);
+    for (let j = 0; j < nNu; j++) {
+      const f = nu[j] - ys; if (Math.abs(f) > opt.fMax) continue;
+      const u = f / dnu, k = Math.floor(u), b = u - k, i0 = ((k % N) + N) % N, i1 = (((k + 1) % N) + N) % N;
+      Z[r * nNu + j] = sc * ((1 - b) * Math.hypot(re[i0], im[i0]) + b * Math.hypot(re[i1], im[i1]));
+    }
+  }
+  return { nu, rowShift, Z, nRows, nNu };
+}
+// peak of y near x0 (within ±win) and its full width at half maximum (linear interpolation; NaN if a side is not found)
+function peakAndWidth(x, y, x0, win) {
+  let best = -1;
+  for (let i = 0; i < x.length; i++) if (Math.abs(x[i] - x0) <= win && (best < 0 || y[i] > y[best])) best = i;
+  if (best < 0) return { pos: NaN, height: NaN, fwhm: NaN };
+  const h = y[best], half = h / 2;
+  let i = best; while (i > 0 && y[i] > half) i--;
+  const left = y[i] <= half && i < best ? x[i] + (half - y[i]) / (y[i + 1] - y[i]) * (x[i + 1] - x[i]) : NaN;
+  let k = best; while (k < x.length - 1 && y[k] > half) k++;
+  const right = y[k] <= half && k > best ? x[k - 1] + (y[k - 1] - half) / (y[k - 1] - y[k]) * (x[k] - x[k - 1]) : NaN;
+  // parabola through the top three points for the position
+  let pos = x[best];
+  if (best > 0 && best < x.length - 1) { const a = y[best - 1], b = y[best], c = y[best + 1], den = a - 2 * b + c; if (den < 0) pos = x[best] + 0.5 * (a - c) / den * (x[best + 1] - x[best]); }
+  return { pos, height: h, fwhm: right - left };
+}
+
+/* ---------- random numbers ---------- */
+function mulberry32(seed) {
+  return () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+function gaussRand(seed) { const u = mulberry32(seed); return () => Math.sqrt(-2 * Math.log(1 - u())) * Math.cos(2 * Math.PI * u()); }
+
+/* ---------- files: Igor text and a stored (uncompressed) zip ---------- */
+function igorName(s) { let n = String(s || "").replace(/[^A-Za-z0-9_]/g, "_"); if (!/^[A-Za-z]/.test(n)) n = "w" + n; return n.slice(0, 31); }
+const itxNum = v => Number.isFinite(v) ? String(Number(v.toPrecision(7))) : Number.isNaN(v) ? "NaN" : v > 0 ? "INF" : "-INF";
+const itxStr = s => '"' + String(s).replace(/[^\x20-\x7e\n]/g, "?").replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\n/g, "\\r") + '"';
+// blocks: { waves: [{ name, data, x0?, dx?, xUnits?, dataUnits?, note? }] } (1D, the same length) or
+//         { matrix: { name, data (G[p·nt + n]), np, nt, x0, dx, xUnits, dataUnits, note } } written as rows = n (delay), columns = p (pixel)
+function writeITX(blocks) {
+  const out = ["IGOR"];
+  for (const b of blocks) {
+    if (b.matrix) {
+      const m = b.matrix, nm = igorName(m.name);
+      out.push(`WAVES/D/N=(${m.nt},${m.np})\t${nm}`, "BEGIN");
+      for (let n = 0; n < m.nt; n++) { const row = new Array(m.np); for (let p = 0; p < m.np; p++) row[p] = itxNum(m.data[p * m.nt + n]); out.push("\t" + row.join("\t")); }
+      out.push("END", `X SetScale/P x ${itxNum(m.x0)},${itxNum(m.dx)},${itxStr(m.xUnits || "")}, ${nm}; SetScale/P y 0,1,"", ${nm}; SetScale d 0,0,${itxStr(m.dataUnits || "")}, ${nm}`);
+      if (m.note) out.push(`X Note/K ${nm}, ${itxStr(m.note)}`);
+      continue;
+    }
+    const ws = b.waves, names = ws.map(w => igorName(w.name)), n = ws[0].data.length;
+    out.push("WAVES/D\t" + names.join("\t"), "BEGIN");
+    for (let i = 0; i < n; i++) out.push("\t" + ws.map(w => itxNum(w.data[i])).join("\t"));
+    out.push("END");
+    ws.forEach((w, k) => {
+      if (w.dx !== undefined) out.push(`X SetScale/P x ${itxNum(w.x0)},${itxNum(w.dx)},${itxStr(w.xUnits || "")}, ${names[k]}; SetScale d 0,0,${itxStr(w.dataUnits || "")}, ${names[k]}`);
+      else if (w.dataUnits) out.push(`X SetScale d 0,0,${itxStr(w.dataUnits)}, ${names[k]}`);
+      if (w.note) out.push(`X Note/K ${names[k]}, ${itxStr(w.note)}`);
+    });
+  }
+  return out.join("\n") + "\n";
+}
+let crcTable = null;
+function crc32(u8) {
+  if (!crcTable) { crcTable = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; crcTable[n] = c >>> 0; } }
+  let c = 0xffffffff; for (let i = 0; i < u8.length; i++) c = crcTable[(c ^ u8[i]) & 255] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+function zipStore(files) { // [{ name, data: Uint8Array }] → Uint8Array, method 0 (stored)
+  const enc = new TextEncoder(), parts = [], central = []; let off = 0;
+  for (const f of files) {
+    const nm = enc.encode(f.name), crc = crc32(f.data), h = new Uint8Array(30 + nm.length), dv = new DataView(h.buffer);
+    dv.setUint32(0, 0x04034b50, true); dv.setUint16(4, 20, true); dv.setUint32(14, crc, true); dv.setUint32(18, f.data.length, true); dv.setUint32(22, f.data.length, true);
+    dv.setUint16(26, nm.length, true); h.set(nm, 30);
+    const c = new Uint8Array(46 + nm.length), cv = new DataView(c.buffer);
+    cv.setUint32(0, 0x02014b50, true); cv.setUint16(4, 20, true); cv.setUint16(6, 20, true); cv.setUint32(16, crc, true); cv.setUint32(20, f.data.length, true);
+    cv.setUint32(24, f.data.length, true); cv.setUint16(28, nm.length, true); cv.setUint32(42, off, true); c.set(nm, 46);
+    parts.push(h, f.data); central.push(c); off += h.length + f.data.length;
+  }
+  const cdSize = central.reduce((s, c) => s + c.length, 0), end = new Uint8Array(22), ev = new DataView(end.buffer);
+  ev.setUint32(0, 0x06054b50, true); ev.setUint16(8, files.length, true); ev.setUint16(10, files.length, true); ev.setUint32(12, cdSize, true); ev.setUint32(16, off, true);
+  const all = parts.concat(central, [end]), out = new Uint8Array(all.reduce((s, a) => s + a.length, 0)); let o = 0;
+  for (const a of all) { out.set(a, o); o += a.length; }
+  return out;
+}
+</script>
+
+<script>
+"use strict";
+(function () {
+const $ = id => document.getElementById(id);
+const FONT = "12px system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif";
+const COL = { comb: "#1f5fbf", one: "#000", probe: "#d40000", pump: "#bdbdbd", zero: "#999", sel: "#888" };
+const STEP_COL = ["#000", "#1f5fbf", "#d40000"];
+const BANDS_DEFAULT = CYCLOHEXANE.map(b => b.join(", ")).join("\n");
+const DEF = { tauPs: 1, fsr: 50, sideI: 0.5, probe: 100, nTeeth: 3, lambda0: 800, t0: -0.5, t1: 5, steps: [6, 10, 15], noise: 0, bands: BANDS_DEFAULT, nPix: 1340, cal: DEFAULT_CAL.slice() };
+const FIELDS = [
+  { key: "tauPs", num: "tauN", range: "tauR", ok: v => v >= 0.01 && v <= 100, msg: "τp must be between 0.01 and 100 ps." },
+  { key: "fsr", num: "fsrN", range: "fsrR", ok: v => v > 0 && v <= 5000, msg: "The tooth spacing must be larger than 0 cm⁻¹." },
+  { key: "sideI", num: "sideN", range: "sideR", ok: v => v >= 0 && v <= 1, msg: "The side-tooth intensity must be between 0 and 1." },
+  { key: "probe", num: "probeN", range: "probeR", ok: v => v >= 0 && v <= 2000, msg: "The probe length must be between 0 and 2000 fs." },
+  { key: "lambda0", num: "lam0", ok: v => v >= 100 && v <= 20000, msg: "The centre tooth must be between 100 and 20000 nm." },
+  { key: "t0", num: "t0N", ok: v => v >= -50 && v <= 50, msg: "The scan must start between −50 and 50 ps." },
+  { key: "t1", num: "t1N", ok: v => v >= -50 && v <= 100, msg: "The scan must end between −50 and 100 ps." },
+  { key: "s0", num: "st0", ok: v => v >= 0.5 && v <= 500, msg: "Steps must be between 0.5 and 500 fs." },
+  { key: "s1", num: "st1", ok: v => v >= 0.5 && v <= 500, msg: "Steps must be between 0.5 and 500 fs." },
+  { key: "s2", num: "st2", ok: v => v >= 0.5 && v <= 500, msg: "Steps must be between 0.5 and 500 fs." },
+  { key: "noise", num: "noiseN", ok: v => v >= 0 && v <= 1e3, msg: "The noise must be 0 or more." },
+  { key: "nPix", num: "nPix", ok: v => Number.isInteger(v) && v >= 8 && v <= 4096, msg: "Pixels must be a whole number from 8 to 4096." },
+  { key: "c0", num: "c0", ok: Number.isFinite, msg: "c0 must be a number." },
+  { key: "c1", num: "c1", ok: Number.isFinite, msg: "c1 must be a number." },
+  { key: "c2", num: "c2", ok: Number.isFinite, msg: "c2 must be a number." },
+  { key: "c3", num: "c3", ok: Number.isFinite, msg: "c3 must be a number." },
+];
+let S = null, R = null, TF = null, tfTimer = null, timer = null, version = 0;
+const sel = { shift: 801, tau: 300, step: 0 };
+const views = { shift: null, tau: null, tf: null };   // [lo, hi] or null = full
+const plots = {};
+
+/* ---------- formatting ---------- */
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const minus = s => s.replace(/^-/, "−").replace(/e-/, "e−");
+function fmtG(v, n) {
+  if (v === undefined || v === null || Number.isNaN(v)) return "—";
+  if (v === 0) return "0";
+  const a = Math.abs(v);
+  return minus(a >= 1e-4 && a < 1e6 ? String(Number(v.toPrecision(n || 5))) : v.toExponential((n || 5) - 1));
+}
+const fmtF = (v, d) => Number.isFinite(v) ? minus(v.toFixed(d)) : "—";
+function niceStep(range, n) { const raw = range / Math.max(1, n), p = Math.pow(10, Math.floor(Math.log10(raw))), m = raw / p; return (m < 1.5 ? 1 : m < 3 ? 2 : m < 7 ? 5 : 10) * p; }
+function fmtNum(v, step) { const d = Math.max(0, -Math.floor(Math.log10(step) + 1e-9)), s = v.toFixed(Math.min(d, 8)); return minus(/^-0\.?0*$/.test(s) ? s.slice(1) : s); }
+
+/* ---------- inputs ---------- */
+function stateToFields() {
+  const v = { tauPs: S.tauPs, fsr: S.fsr, sideI: S.sideI, probe: S.probe, lambda0: S.lambda0, t0: S.t0, t1: S.t1, s0: S.steps[0], s1: S.steps[1], s2: S.steps[2],
+    noise: S.noise, nPix: S.nPix, c0: S.cal[0], c1: S.cal[1], c2: S.cal[2], c3: S.cal[3] };
+  for (const f of FIELDS) { $(f.num).value = String(v[f.key]); if (f.range) $(f.range).value = String(v[f.key]); $(f.num).removeAttribute("aria-invalid"); }
+  $("nTeeth").value = String(S.nTeeth); $("bandsT").value = S.bands; $("bandsT").removeAttribute("aria-invalid");
+  $("inErr").hidden = true;
+}
+function parseBands(text) {
+  const out = [];
+  for (const raw of text.split(/\n/)) {
+    const line = raw.replace(/#.*/, "").trim(); if (!line) continue;
+    const v = line.split(/[\s,;]+/).map(Number);
+    if (v.length < 3 || !v.slice(0, 3).every(Number.isFinite) || !(v[2] > 0)) return { error: `Cannot read the band line “${line}”: give position, gain and a FWHM larger than 0.` };
+    out.push({ pos: v[0], gain: v[1], fwhm: v[2] });
+  }
+  return out.length ? { bands: out } : { error: "Give at least one Raman band." };
+}
+// read every input; returns an error sentence or null, and fills S
+function readInputs(showError) {
+  const next = JSON.parse(JSON.stringify(S)); let err = null;
+  for (const f of FIELDS) {
+    const el = $(f.num), v = Number(el.value), ok = el.value.trim() !== "" && Number.isFinite(v) && f.ok(v);
+    if (ok) el.removeAttribute("aria-invalid"); else { el.setAttribute("aria-invalid", "true"); err = err || f.msg; continue; }
+    if (f.key === "s0" || f.key === "s1" || f.key === "s2") next.steps[Number(f.key[1])] = v;
+    else if (/^c[0-3]$/.test(f.key)) next.cal[Number(f.key[1])] = v;
+    else next[f.key] = v;
+  }
+  next.nTeeth = Number($("nTeeth").value);
+  next.bands = $("bandsT").value;
+  const b = parseBands(next.bands);
+  if (b.error) { $("bandsT").setAttribute("aria-invalid", "true"); err = err || b.error; } else $("bandsT").removeAttribute("aria-invalid");
+  if (!err && !(next.t1 > next.t0)) { err = "The scan must end after it starts."; $("t1N").setAttribute("aria-invalid", "true"); }
+  if (!err) for (const st of next.steps) if ((next.t1 - next.t0) * 1000 / st > 40000) { err = "That gives more than 40 000 delays: use a larger step or a shorter scan."; break; }
+  if (!err && (next.t1 - next.t0) * 1000 / Math.max(...next.steps) < 8) err = "The scan needs at least 8 delays at every step.";
+  if (!err && !isMonotonic(calShifts(next.cal, next.nPix))) err = "The calibration must rise or fall steadily over all pixels.";
+  if (err) { if (showError) { $("inErr").textContent = err; $("inErr").hidden = false; } return err; }
+  $("inErr").hidden = true; S = next; S._bands = b.bands;
+  return null;
+}
+function schedule(ms) { clearTimeout(timer); timer = setTimeout(() => { if (!readInputs(true)) update(); }, ms === undefined ? 200 : ms); }
+
+/* ---------- computation ---------- */
+function params(n) { return { tauP: S.tauPs * 1000, fsr: S.fsr, teeth: combTeeth(n, S.sideI), probe: S.probe, bands: S._bands }; }
+function update() {
+  const t = performance.now();
+  const shifts = calShifts(S.cal, S.nPix), P = { comb: params(S.nTeeth), one: params(1) };
+  const grids = S.steps.map(st => delayGrid(S.t0 * 1000, S.t1 * 1000, st));
+  const fine = delayGrid(S.t0 * 1000, S.t1 * 1000, 1), out = { shifts, P, grids, fine, maps: {}, ints: {}, maxAbs: {}, exact: {}, E: {}, C: {}, pumpI: {}, version: ++version };
+  for (const k of ["comb", "one"]) {
+    out.maps[k] = grids.map((g, i) => scanMap(P[k], shifts, g, { noise: S.noise, seed: 1000 * (k === "comb" ? 1 : 2) + i + 1 }));
+    out.ints[k] = out.maps[k].map(timeIntegral);
+    out.maxAbs[k] = out.maps[k].map(m => { let v = 0; for (const g of m.G) v = Math.max(v, Math.abs(g)); return v; });
+    out.exact[k] = timeIntegralExact(shifts, P[k]);
+    out.E[k] = envelopeTerms(fine, P[k]); out.C[k] = lineCoefficients(shifts, P[k]);
+    out.pumpI[k] = fine.map(v => pumpIntensity(v, P[k]));
+  }
+  R = out;
+  sel.tau = Math.min(Math.max(sel.tau, fine[0]), fine[fine.length - 1]);
+  const lo = Math.min(shifts[0], shifts[shifts.length - 1]), hi = Math.max(shifts[0], shifts[shifts.length - 1]);
+  if (!(sel.shift >= lo && sel.shift <= hi)) sel.shift = (lo + hi) / 2;
+  if (views.shift && (views.shift[1] < lo || views.shift[0] > hi)) views.shift = null;
+  if (views.tau && (views.tau[1] < fine[0] || views.tau[0] > fine[fine.length - 1])) views.tau = null;
+  fillStepMenu(); labels(); renderPumpTable(); renderCalNote();
+  drawAll();
+  $("status").textContent = `Scan computed in ${Math.round(performance.now() - t)} ms.`;
+  scheduleTF();
+}
+function fillStepMenu() {
+  const s = $("stepSel"), cur = sel.step;
+  s.innerHTML = S.steps.map((st, i) => `<option value="${i}">${fmtG(st, 4)} fs (${R.grids[i].length} delays)</option>`).join("");
+  s.value = String(cur);
+}
+function labels() {
+  const n = S.nTeeth + (S.nTeeth === 1 ? " tooth" : " teeth");
+  $("combTitle").textContent = n; $("lgComb").textContent = n; $("lgComb2").textContent = n;
+  $("tfPump").options[0].textContent = n;
+}
+function tfRange() {
+  const sh = R.shifts, lo = Math.min(sh[0], sh[sh.length - 1]), hi = Math.max(sh[0], sh[sh.length - 1]);
+  const fMax = Math.max(150, (S.nTeeth - 1) * S.fsr + 100);
+  return { fMax, nuLo: Math.max(0, lo - fMax), nuHi: hi + fMax };
+}
+function scheduleTF() {
+  clearTimeout(tfTimer); TF = null; $("tfNote").textContent = "Computing…"; drawTF();
+  tfTimer = setTimeout(computeTF, 30);
+}
+function computeTF() {
+  if (!R) return;
+  const t = performance.now(), k = $("tfPump").value, dt = Number($("tfDt").value);
+  if (!(dt >= 0.05 && dt <= 100)) { $("tfDt").setAttribute("aria-invalid", "true"); $("tfNote").textContent = "The interpolation step must be between 0.05 and 100 fs."; return; }
+  $("tfDt").removeAttribute("aria-invalid");
+  const g = tfRange(), maps = R.maps[k];
+  const items = maps.map(m => ({
+    interp: timeToFrequency(m, { dt, nuLo: g.nuLo, nuHi: g.nuHi, bin: 1 }),
+    raw: timeToFrequency(m, { dt: 0, nuLo: g.nuLo, nuHi: g.nuHi, bin: 1 }),
+  }));
+  TF = { k, dt, items, g, version: R.version, sheared: null, shStep: -1 };
+  computeSheared();
+  renderTFTable(); drawTF(); drawSheared();
+  $("tfNote").textContent = `Computed in ${Math.round(performance.now() - t)} ms. Interpolated grid: ${items[0].interp.M} points of ${fmtG(dt, 3)} fs, FFT of ${items[0].interp.N} points, ν spacing ${fmtG(items[0].interp.dnu, 3)} cm⁻¹.`;
+}
+function computeSheared() {
+  if (!TF) return;
+  const g = TF.g;
+  TF.sheared = shearedMap(R.maps[TF.k][sel.step], { rows: Math.min(360, R.shifts.length), nuLo: g.nuLo, nuHi: g.nuHi, fMax: g.fMax, nNu: 700, bin: 1 });
+  TF.shStep = sel.step; TF.shVersion = ++version;
+}
+
+/* ---------- tables and notes ---------- */
+function renderPumpTable() {
+  const e = etalonNumbers(S.tauPs * 1000, S.fsr, S.lambda0), teeth = combTeeth(S.nTeeth, S.sideI);
+  const peak = Math.pow(teeth.reduce((s, q) => s + q.a, 0), 2), energy = teeth.reduce((s, q) => s + q.a * q.a, 0);
+  const rows = [
+    ["round trip 1/(cΔν̃)", fmtG(e.trt, 4) + " fs"],
+    ["mirror reflectivity R", fmtG(e.R, 4)],
+    ["finesse", fmtG(e.finesse, 3)],
+    ["tooth FWHM: FSR/finesse; 1/(2πcτp)", `${fmtG(e.toothFwhm, 3)}; ${fmtG(e.toothFwhmLor, 3)} cm⁻¹`],
+    ["etalon thickness (fused silica)", fmtG(e.thicknessUm, 4) + " µm"],
+    ["teeth", teeth.map(q => `${fmtF(e.wavelength(q.j), 2)} nm (${fmtG(q.a * q.a, 3)})`).join(", ")],
+    [`${S.nTeeth} teeth vs 1: energy; peak intensity`, `${fmtG(energy, 4)} ×; ${fmtG(peak, 4)} ×`],
+  ];
+  $("pumpTable").innerHTML = "<tbody>" + rows.map(([k, v]) => `<tr><td class="l">${esc(k)}</td><td class="l">${esc(v)}</td></tr>`).join("") + "</tbody>";
+}
+function renderCalNote() {
+  const sh = R.shifts, n = sh.length, d0 = Math.abs(sh[1] - sh[0]), d1 = Math.abs(sh[n - 1] - sh[n - 2]);
+  $("calNote").textContent = `Pixel 0 → ${fmtF(sh[0], 1)} cm⁻¹, pixel ${n - 1} → ${fmtF(sh[n - 1], 1)} cm⁻¹; ${fmtG(Math.min(d0, d1), 3)}–${fmtG(Math.max(d0, d1), 3)} cm⁻¹ per pixel.`;
+}
+function pickedPixel() { return nearestIndex(R.shifts, sel.shift); }
+function renderIntTable() {
+  const p = pickedPixel(), rows = S.steps.map((st, i) => `<tr><td>${fmtG(st, 4)} fs</td><td>${R.grids[i].length}</td><td>${fmtG(R.ints.comb[i][p], 5)}</td><td>${fmtG(R.ints.one[i][p], 5)}</td></tr>`);
+  rows.push(`<tr><td class="l">all delays (closed form)</td><td>∞</td><td>${fmtG(R.exact.comb[p], 5)}</td><td>${fmtG(R.exact.one[p], 5)}</td></tr>`);
+  const n = S.nTeeth + (S.nTeeth === 1 ? " tooth" : " teeth");
+  $("intTable").innerHTML = `<thead><tr><th>step</th><th>delays</th><th>${esc(n)} (mOD·ps)</th><th>1 tooth (mOD·ps)</th></tr></thead><tbody>${rows.join("")}</tbody>`;
+  const miss = Math.exp(-S.t1 / S.tauPs);
+  $("intNote").textContent = `Pixel ${p}, ${fmtF(R.shifts[p], 1)} cm⁻¹. The scan stops at ${fmtG(S.t1, 3)} ps and misses e^(−τend/τp) = ${fmtG(100 * miss, 2)} % of the integral; ` +
+    `between the step sizes the trapezoid sums differ by ${fmtG(spreadPct(p), 2)} % here.`;
+}
+function spreadPct(p) {
+  let lo = Infinity, hi = -Infinity, ref = 0;
+  for (const k of ["comb", "one"]) for (let i = 0; i < 3; i++) { const v = R.ints[k][i][p]; ref = Math.max(ref, Math.abs(v)); }
+  let worst = 0;
+  for (const k of ["comb", "one"]) { lo = Infinity; hi = -Infinity; for (let i = 0; i < 3; i++) { const v = R.ints[k][i][p]; lo = Math.min(lo, v); hi = Math.max(hi, v); } worst = Math.max(worst, hi - lo); }
+  return ref ? 100 * worst / ref : 0;
+}
+function tfSeries(it, show) { return show === "abs" ? it.re.map((v, i) => Math.hypot(v, it.im[i])) : it.re; }
+function interpAt(x, y, xv) { const i = nearestIndex(x, xv); const j = x[i] <= xv ? i : i - 1; if (j < 0 || j >= x.length - 1) return y[Math.max(0, Math.min(x.length - 1, i))]; const b = (xv - x[j]) / (x[j + 1] - x[j]); return y[j] * (1 - b) + y[j + 1] * b; }
+function renderTFTable() {
+  if (!TF) { $("tfTable").innerHTML = ""; return; }
+  const show = $("tfShow").value, win = Math.min(25, 0.45 * S.fsr), ref = tfSeries(TF.items[0].interp, show), x0 = TF.items[0].interp.nu;
+  let peak = 0; for (const v of ref) peak = Math.max(peak, Math.abs(v));
+  const rows = TF.items.map((it, i) => {
+    const y = tfSeries(it.interp, show), pw = peakAndWidth(it.interp.nu, y, sel.shift, win), st = S.steps[i];
+    let d6 = 0; for (let k = 0; k < y.length; k++) d6 = Math.max(d6, Math.abs(y[k] - interpAt(x0, ref, it.interp.nu[k])));
+    const yr = tfSeries(it.raw, show); let dr = 0;
+    for (let k = 0; k < yr.length; k++) { const nu = it.raw.nu[k]; if (nu < x0[0] || nu > x0[x0.length - 1]) continue; dr = Math.max(dr, Math.abs(yr[k] - interpAt(it.interp.nu, y, nu))); }
+    return `<tr><td>${fmtG(st, 4)} fs</td><td>${R.grids[i].length}</td><td>${fmtF(1 / (C_CM_FS * st), 0)}</td><td>${fmtF(1 / (2 * C_CM_FS * st), 0)}</td>` +
+      `<td>${fmtF(pw.pos, 2)}</td><td>${fmtG(pw.height, 4)}</td><td>${fmtF(pw.fwhm, 1)}</td><td>${i ? fmtG(100 * d6 / peak, 2) : "—"}</td><td>${fmtG(100 * dr / peak, 2)}</td></tr>`;
+  });
+  const ip = peakAndWidth(R.shifts, R.ints[TF.k][0], sel.shift, win);
+  $("tfTable").innerHTML = `<thead><tr><th>step</th><th>delays</th><th>1/(cΔτ)</th><th>1/(2cΔτ)</th><th>peak near ${fmtF(sel.shift, 1)}</th>` +
+    `<th>height</th><th>FWHM</th><th>vs ${fmtG(S.steps[0], 3)} fs</th><th>no interp.</th></tr></thead><tbody>${rows.join("")}` +
+    `<tr><td class="l" colspan="4">time integral, ${fmtG(S.steps[0], 3)} fs (for comparison)</td><td>${fmtF(ip.pos, 2)}</td><td>${fmtG(ip.height, 4)} mOD·ps</td><td>${fmtF(ip.fwhm, 1)}</td><td></td><td></td></tr></tbody>`;
+  $("tfTableNote").textContent = `1/(cΔτ): the width (cm⁻¹) after which a complex sum on the measured grid repeats; 1/(2cΔτ): the Nyquist limit for a real (cosine) carrier. ` +
+    `Peak (cm⁻¹), height (${show === "abs" ? "|T|" : "Re T"}, mOD) and FWHM (cm⁻¹) of the transform near the picked band. Last two columns: largest difference over the whole spectrum, in % of its peak, ` +
+    `to the first step and to the same step without interpolation.`;
+}
+
+/* ---------- canvas helpers ---------- */
+function prepCanvas(host, canvas, H) {
+  const W = Math.max(260, host.clientWidth), dpr = window.devicePixelRatio || 1;
+  if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) { canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); }
+  canvas.style.height = H + "px";
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, W, H);
+  ctx.font = FONT; ctx.lineJoin = "round";
+  return { ctx, W, dpr };
+}
+function yTicks(ctx, L, top, bot, lo, hi, ymap, every) {
+  ctx.strokeStyle = "#000"; ctx.fillStyle = "#000"; ctx.lineWidth = 1; ctx.setLineDash([]);
+  ctx.beginPath(); ctx.moveTo(L - 0.5, top); ctx.lineTo(L - 0.5, bot); ctx.stroke();
+  const st = niceStep(hi - lo, Math.max(2, Math.floor((bot - top) / (every || 40))));
+  ctx.textAlign = "right"; ctx.textBaseline = "middle";
+  for (let v = Math.ceil(lo / st - 1e-9) * st; v <= hi + 1e-9 * st; v += st) {
+    const py = Math.round(ymap(v)) + 0.5;
+    ctx.beginPath(); ctx.moveTo(L - 5, py); ctx.lineTo(L, py); ctx.stroke();
+    ctx.fillText(fmtNum(v, st), L - 7, py);
+  }
+}
+function xTicks(ctx, L, R, B, lo, hi, xmap, label) {
+  ctx.strokeStyle = "#000"; ctx.fillStyle = "#000"; ctx.lineWidth = 1; ctx.setLineDash([]);
+  ctx.beginPath(); ctx.moveTo(L, B + 0.5); ctx.lineTo(R, B + 0.5); ctx.stroke();
+  const st = niceStep(hi - lo, Math.max(3, Math.floor((R - L) / 80)));
+  ctx.textAlign = "center"; ctx.textBaseline = "top";
+  for (let v = Math.ceil(lo / st - 1e-9) * st; v <= hi + 1e-9 * st; v += st) {
+    const px = Math.round(xmap(v)) + 0.5;
+    ctx.beginPath(); ctx.moveTo(px, B); ctx.lineTo(px, B + 5); ctx.stroke();
+    ctx.fillText(fmtNum(v, st), px, B + 7);
+  }
+  ctx.fillText(label, (L + R) / 2, B + 22);
+}
+function yLabel(ctx, text, x, top, bot) { ctx.save(); ctx.fillStyle = "#000"; ctx.textAlign = "center"; ctx.textBaseline = "top"; ctx.translate(x, (top + bot) / 2); ctx.rotate(-Math.PI / 2); ctx.fillText(text, 0, 0); ctx.restore(); }
+function fitText(ctx, s, w) { let t = s; while (t.length > 4 && ctx.measureText(t).width > w) t = t.slice(0, -2); return t === s ? s : t + "…"; }
+function nearestSorted(x, v) { return nearestIndex(x, v); }
+
+/* ---------- 1D plots: series with their own x; drag to zoom x, double-click to zoom out, hover readout, click to pick ---------- */
+function plot1D(id, cfg) {
+  const host = $(id + "Box"), canvas = $(id + "Canvas"), H = cfg.H || 300, { ctx, W } = prepCanvas(host, canvas, H);
+  const L = W < 480 ? 58 : 74, Rr = W - 12, T = 22, B = H - 40, st = plots[id] || (plots[id] = {});
+  st.cfg = cfg;
+  if (!cfg.series.length) { st.layout = null; ctx.fillStyle = "#555"; ctx.textAlign = "center"; ctx.fillText(cfg.empty || "No result", W / 2, H / 2); return; }
+  let xlo = Infinity, xhi = -Infinity;
+  for (const s of cfg.series) { xlo = Math.min(xlo, s.x[0], s.x[s.x.length - 1]); xhi = Math.max(xhi, s.x[0], s.x[s.x.length - 1]); }
+  const [lo, hi] = cfg.view || [xlo, xhi];
+  let ylo = Infinity, yhi = -Infinity;
+  for (const s of cfg.series) for (let i = 0; i < s.x.length; i++) if (s.x[i] >= lo && s.x[i] <= hi && Number.isFinite(s.y[i])) { ylo = Math.min(ylo, s.y[i]); yhi = Math.max(yhi, s.y[i]); }
+  if (!(yhi > ylo)) { const c = Number.isFinite(ylo) ? ylo : 0; ylo = c - 1; yhi = c + 1; }
+  const pad = 0.06 * (yhi - ylo); ylo -= pad; yhi += pad;
+  const xm = v => L + (v - lo) / (hi - lo) * (Rr - L), ym = v => B - (v - ylo) / (yhi - ylo) * (B - T);
+  st.layout = { L, R: Rr, T, B, lo, hi };
+  if (ylo < 0 && yhi > 0) { ctx.strokeStyle = COL.zero; ctx.lineWidth = 1; ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.moveTo(L, Math.round(ym(0)) + 0.5); ctx.lineTo(Rr, Math.round(ym(0)) + 0.5); ctx.stroke(); ctx.setLineDash([]); }
+  yTicks(ctx, L, T, B, ylo, yhi, ym);
+  xTicks(ctx, L, Rr, B, lo, hi, xm, cfg.xLabel);
+  if (cfg.yLabel) yLabel(ctx, cfg.yLabel, 4, T, B);
+  ctx.save(); ctx.beginPath(); ctx.rect(L, T, Rr - L, B - T); ctx.clip();
+  for (const v of cfg.vlines || []) { const px = Math.round(xm(v.x)) + 0.5; ctx.strokeStyle = v.color || COL.sel; ctx.lineWidth = 1; ctx.setLineDash(v.dash || [3, 2]); ctx.beginPath(); ctx.moveTo(px, T); ctx.lineTo(px, B); ctx.stroke(); }
+  ctx.setLineDash([]);
+  for (const s of cfg.series) {
+    if (s.line !== false) {
+      ctx.strokeStyle = s.color; ctx.lineWidth = s.width || 1.4; ctx.setLineDash(s.dash || []);
+      ctx.beginPath(); let pen = false;
+      for (let i = 0; i < s.x.length; i++) {
+        const v = s.y[i]; if (!Number.isFinite(v)) { pen = false; continue; }
+        const px = xm(s.x[i]), py = ym(v); if (pen) ctx.lineTo(px, py); else { ctx.moveTo(px, py); pen = true; }
+      }
+      ctx.stroke(); ctx.setLineDash([]);
+    }
+    if (s.dots) {
+      ctx.fillStyle = s.color;
+      let shown = 0; for (let i = 0; i < s.x.length; i++) if (s.x[i] >= lo && s.x[i] <= hi) shown++;
+      const r = s.dotR || ((Rr - L) / Math.max(1, shown) < 4 ? 1.3 : 2.2);
+      for (let i = 0; i < s.x.length; i++) { if (s.x[i] < lo || s.x[i] > hi || !Number.isFinite(s.y[i])) continue; ctx.beginPath(); ctx.arc(xm(s.x[i]), ym(s.y[i]), r, 0, 2 * Math.PI); ctx.fill(); }
+    }
+  }
+  if (st.drag && st.drag.moved) { const a = Math.max(L, Math.min(st.drag.x0, st.drag.x1)), b = Math.min(Rr, Math.max(st.drag.x0, st.drag.x1)); ctx.fillStyle = "rgba(0, 60, 200, 0.12)"; ctx.fillRect(a, T, b - a, B - T); }
+  if (st.hover !== undefined && st.hover !== null && st.hover >= lo && st.hover <= hi) { const px = Math.round(xm(st.hover)) + 0.5; ctx.strokeStyle = "#888"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(px, T); ctx.lineTo(px, B); ctx.stroke(); }
+  ctx.restore();
+  ctx.fillStyle = "#000"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+  if (st.hover !== undefined && st.hover !== null) {
+    const parts = [`${cfg.xName || "x"} = ${fmtG(st.hover, 6)}`];
+    for (const s of cfg.series) if (s.name) { const i = nearestSorted(s.x, st.hover); parts.push(`${s.name} ${fmtG(s.y[i], 4)}`); }
+    ctx.fillText(fitText(ctx, parts.join(W < 480 ? "  " : "   "), Rr - L - 8), L + 4, T - 11);
+  } else if (cfg.title) { ctx.fillStyle = "#333"; ctx.fillText(fitText(ctx, cfg.title, Rr - L - 8), L + 4, T - 11); }
+}
+function wire1D(id, onView, onPick) {
+  const canvas = $(id + "Canvas"), st = () => plots[id] || (plots[id] = {}), redraw = () => drawById(id);
+  const px = e => e.clientX - canvas.getBoundingClientRect().left;
+  const xval = p => { const l = st().layout; return l.lo + (Math.min(l.R, Math.max(l.L, p)) - l.L) / (l.R - l.L) * (l.hi - l.lo); };
+  canvas.addEventListener("pointerdown", e => { const s = st(); if (!s.layout || e.button !== 0) return; const p = px(e); if (p < s.layout.L || p > s.layout.R) return; s.drag = { x0: p, x1: p, moved: false }; canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener("pointermove", e => {
+    const s = st(); if (!s.layout) return;
+    const p = px(e);
+    if (s.drag) { s.drag.x1 = p; s.drag.moved = s.drag.moved || Math.abs(s.drag.x1 - s.drag.x0) > 4; }
+    s.hover = p >= s.layout.L && p <= s.layout.R ? xval(p) : null;
+    redraw();
+  });
+  canvas.addEventListener("pointerup", e => {
+    const s = st();
+    if (s.drag && s.layout) {
+      if (s.drag.moved) { const a = xval(Math.min(s.drag.x0, s.drag.x1)), b = xval(Math.max(s.drag.x0, s.drag.x1)); s.drag = null; if (b > a) onView([a, b]); else redraw(); return; }
+      s.drag = null; if (onPick) onPick(xval(px(e))); else redraw(); return;
+    }
+    s.drag = null; redraw();
+  });
+  canvas.addEventListener("pointerleave", () => { const s = st(); if (!s.drag) { s.hover = null; redraw(); } });
+  canvas.addEventListener("dblclick", () => onView(null));
+}
+
+/* ---------- 2D maps: heat image at device resolution, cached; click to pick, drag a rectangle to zoom ---------- */
+const heatCache = new Map();
+function divergingRGB(v) { // v in [−1, 1]
+  const a = Math.min(1, Math.abs(v)), c = v >= 0 ? [212, 0, 0] : [31, 95, 191], d = v >= 0 ? [110, 0, 0] : [10, 35, 90];
+  if (a <= 0.7) { const t = a / 0.7; return [255 + (c[0] - 255) * t, 255 + (c[1] - 255) * t, 255 + (c[2] - 255) * t]; }
+  const t = (a - 0.7) / 0.3; return [c[0] + (d[0] - c[0]) * t, c[1] + (d[1] - c[1]) * t, c[2] + (d[2] - c[2]) * t];
+}
+function sequentialRGB(v) { // v in [0, 1]: white → blue → near black
+  const a = Math.max(0, Math.min(1, v)), c = [31, 95, 191], d = [8, 20, 50];
+  if (a <= 0.6) { const t = a / 0.6; return [255 + (c[0] - 255) * t, 255 + (c[1] - 255) * t, 255 + (c[2] - 255) * t]; }
+  const t = (a - 0.6) / 0.4; return [c[0] + (d[0] - c[0]) * t, c[1] + (d[1] - c[1]) * t, c[2] + (d[2] - c[2]) * t];
+}
+function heatImage(key, w, h, fill) {
+  let c = heatCache.get(key); if (c) return c;
+  c = document.createElement("canvas"); c.width = w; c.height = h;
+  const cx = c.getContext("2d"), img = cx.createImageData(w, h); fill(img.data, w, h); cx.putImageData(img, 0, 0);
+  heatCache.set(key, c); while (heatCache.size > 16) heatCache.delete(heatCache.keys().next().value);
+  return c;
+}
+// cfg: { H, strip?: {x, y, probe: {t, fwhm}}, xlo, xhi, ylo, yhi (full ranges), view: {x:[..]|null, y:[..]|null}, colIndex(xv), rowIndex(yv), value(ri, ci),
+//        scale, kind: "div"|"seq", xLabel, yLabel, cbLabel, sel: {x, y}, diag, readout(xv, yv) → text, key }
+function plot2D(id, cfg) {
+  const host = $(id.box), canvas = $(id.canvas), H = cfg.H, { ctx, W, dpr } = prepCanvas(host, canvas, H), st = plots[id.canvas] || (plots[id.canvas] = {});
+  st.cfg = cfg;
+  const L = W < 480 ? 56 : 70, Rr = W - 62, T0 = 22, stripH = cfg.strip ? 46 : 0, T = T0 + (stripH ? stripH + 8 : 0), B = H - 40;
+  const [xlo, xhi] = cfg.view.x || [cfg.xlo, cfg.xhi], [ylo, yhi] = cfg.view.y || [cfg.ylo, cfg.yhi];
+  const xm = v => L + (v - xlo) / (xhi - xlo) * (Rr - L), ym = v => B - (v - ylo) / (yhi - ylo) * (B - T);
+  st.layout = { L, R: Rr, T, B, xlo, xhi, ylo, yhi };
+  // heat image
+  const w = Math.max(1, Math.round((Rr - L) * dpr)), h = Math.max(1, Math.round((B - T) * dpr));
+  const img = heatImage([cfg.key, w, h, xlo, xhi, ylo, yhi, cfg.scale].join("|"), w, h, (data) => {
+    const ci = new Int32Array(w), ri = new Int32Array(h);
+    for (let i = 0; i < w; i++) ci[i] = cfg.colIndex(xlo + (i + 0.5) / w * (xhi - xlo));
+    for (let j = 0; j < h; j++) ri[j] = cfg.rowIndex(yhi - (j + 0.5) / h * (yhi - ylo));
+    const sc = cfg.scale > 0 ? 1 / cfg.scale : 0, div = cfg.kind === "div";
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      const o = 4 * (j * w + i), v = ri[j] < 0 || ci[i] < 0 ? NaN : cfg.value(ri[j], ci[i]);
+      const c = Number.isFinite(v) ? (div ? divergingRGB(v * sc) : sequentialRGB(v * sc)) : [255, 255, 255];
+      data[o] = c[0]; data[o + 1] = c[1]; data[o + 2] = c[2]; data[o + 3] = 255;
+    }
+  });
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(img, L, T, Rr - L, B - T);
+  // pump strip
+  if (cfg.strip) {
+    const s = cfg.strip, sT = T0, sB = T0 + stripH; let mx = 0;
+    for (let i = 0; i < s.x.length; i++) if (s.x[i] >= xlo && s.x[i] <= xhi) mx = Math.max(mx, s.y[i]);
+    mx = mx || 1;
+    const sy = v => sB - v / mx * (sB - sT - 4);
+    ctx.save(); ctx.beginPath(); ctx.rect(L, sT, Rr - L, stripH); ctx.clip();
+    ctx.fillStyle = "#e6e6e6"; ctx.strokeStyle = "#777"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(xm(s.x[0]), sB);
+    for (let i = 0; i < s.x.length; i++) ctx.lineTo(xm(s.x[i]), sy(s.y[i]));
+    ctx.lineTo(xm(s.x[s.x.length - 1]), sB); ctx.closePath(); ctx.fill(); ctx.stroke();
+    if (s.probe) {
+      const sg = Math.max(1e-3, s.probe.fwhm / FWHM_PER_SIGMA);
+      ctx.strokeStyle = COL.probe; ctx.lineWidth = 1.3; ctx.beginPath();
+      for (let px = L; px <= Rr; px++) { const t = xlo + (px - L) / (Rr - L) * (xhi - xlo), v = Math.exp(-((t - s.probe.t) ** 2) / (2 * sg * sg)); const py = sB - v * (sB - sT - 4); if (px === L) ctx.moveTo(px, py); else ctx.lineTo(px, py); }
+      ctx.stroke();
+    }
+    ctx.restore();
+    ctx.strokeStyle = "#000"; ctx.lineWidth = 1; ctx.strokeRect(L - 0.5, sT - 0.5, Rr - L + 1, stripH + 1);
+    ctx.fillStyle = "#333"; ctx.textAlign = "right"; ctx.textBaseline = "middle"; ctx.fillText("pump", L - 7, sT + 10);
+    ctx.fillText(`max ${fmtG(mx, 3)}`, L - 7, sB - 8);
+  }
+  ctx.save(); ctx.beginPath(); ctx.rect(L, T, Rr - L, B - T); ctx.clip();
+  if (cfg.diag) { ctx.strokeStyle = "rgba(0,0,0,0.55)"; ctx.setLineDash([5, 4]); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(xm(Math.max(xlo, ylo)), ym(Math.max(xlo, ylo))); ctx.lineTo(xm(Math.min(xhi, yhi)), ym(Math.min(xhi, yhi))); ctx.stroke(); ctx.setLineDash([]); }
+  if (cfg.sel) {
+    ctx.strokeStyle = "rgba(0,0,0,0.6)"; ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
+    if (Number.isFinite(cfg.sel.y)) { const py = Math.round(ym(cfg.sel.y)) + 0.5; ctx.beginPath(); ctx.moveTo(L, py); ctx.lineTo(Rr, py); ctx.stroke(); }
+    if (Number.isFinite(cfg.sel.x)) { const px = Math.round(xm(cfg.sel.x)) + 0.5; ctx.beginPath(); ctx.moveTo(px, T); ctx.lineTo(px, B); ctx.stroke(); }
+    ctx.setLineDash([]);
+  }
+  if (st.drag && st.drag.moved) { const a = Math.min(st.drag.x0, st.drag.x1), b = Math.max(st.drag.x0, st.drag.x1), c = Math.min(st.drag.y0, st.drag.y1), d = Math.max(st.drag.y0, st.drag.y1); ctx.strokeStyle = "#000"; ctx.strokeRect(a + 0.5, c + 0.5, b - a, d - c); ctx.fillStyle = "rgba(0, 0, 0, 0.06)"; ctx.fillRect(a, c, b - a, d - c); }
+  ctx.restore();
+  ctx.strokeStyle = "#000"; ctx.lineWidth = 1; ctx.strokeRect(L - 0.5, T - 0.5, Rr - L + 1, B - T + 1);
+  yTicks(ctx, L, T, B, ylo, yhi, ym, 36);
+  xTicks(ctx, L, Rr, B, xlo, xhi, xm, cfg.xLabel);
+  yLabel(ctx, cfg.yLabel, 2, T, B);
+  // colour bar
+  const cbL = Rr + 10, cbW = 10;
+  for (let j = 0; j < B - T; j++) { const f = 1 - j / (B - T - 1), c = cfg.kind === "div" ? divergingRGB(2 * f - 1) : sequentialRGB(f); ctx.fillStyle = `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`; ctx.fillRect(cbL, T + j, cbW, 1); }
+  ctx.strokeStyle = "#000"; ctx.strokeRect(cbL - 0.5, T - 0.5, cbW + 1, B - T + 1);
+  ctx.fillStyle = "#000"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+  const top = fmtG(cfg.scale, 3), mid = cfg.kind === "div" ? "0" : fmtG(cfg.scale / 2, 3), bot = cfg.kind === "div" ? fmtG(-cfg.scale, 3) : "0";
+  ctx.fillText(top, cbL + cbW + 3, T + 5); ctx.fillText(mid, cbL + cbW + 3, (T + B) / 2); ctx.fillText(bot, cbL + cbW + 3, B - 5);
+  ctx.textBaseline = "top"; ctx.fillText(cfg.cbLabel, cbL - 4, B + 7);
+  ctx.textBaseline = "middle";
+  if (st.hover) ctx.fillText(fitText(ctx, cfg.readout(st.hover.x, st.hover.y), W - L - 8), L + 4, 11);
+  else if (cfg.title) { ctx.fillStyle = "#333"; ctx.fillText(fitText(ctx, cfg.title, W - L - 8), L + 4, 11); }
+}
+function wire2D(id, onView, onPick) {
+  const canvas = $(id.canvas), st = () => plots[id.canvas] || (plots[id.canvas] = {}), redraw = () => drawById(id.canvas);
+  const pos = e => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  const val = (px, py) => { const l = st().layout; return { x: l.xlo + (Math.min(l.R, Math.max(l.L, px)) - l.L) / (l.R - l.L) * (l.xhi - l.xlo), y: l.yhi - (Math.min(l.B, Math.max(l.T, py)) - l.T) / (l.B - l.T) * (l.yhi - l.ylo) }; };
+  const inside = (px, py) => { const l = st().layout; return l && px >= l.L && px <= l.R && py >= l.T && py <= l.B; };
+  canvas.addEventListener("pointerdown", e => { const [x, y] = pos(e); if (e.button !== 0 || !inside(x, y)) return; st().drag = { x0: x, y0: y, x1: x, y1: y, moved: false }; canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener("pointermove", e => {
+    const s = st(); if (!s.layout) return; const [x, y] = pos(e);
+    if (s.drag) { s.drag.x1 = x; s.drag.y1 = y; s.drag.moved = s.drag.moved || Math.hypot(x - s.drag.x0, y - s.drag.y0) > 5; }
+    s.hover = inside(x, y) ? val(x, y) : null; redraw();
+  });
+  canvas.addEventListener("pointerup", e => {
+    const s = st(); if (!s.drag) return; const d = s.drag; s.drag = null;
+    if (d.moved) {
+      const a = val(Math.min(d.x0, d.x1), Math.max(d.y0, d.y1)), b = val(Math.max(d.x0, d.x1), Math.min(d.y0, d.y1));
+      if (b.x > a.x && b.y > a.y && Math.abs(d.x1 - d.x0) > 5 && Math.abs(d.y1 - d.y0) > 5) onView([a.x, b.x], [a.y, b.y]); else if (Math.abs(d.x1 - d.x0) > 5) onView([a.x, b.x], null); else redraw();
+      return;
+    }
+    const [x, y] = pos(e); onPick(val(x, y));
+  });
+  canvas.addEventListener("pointerleave", () => { const s = st(); if (!s.drag) { s.hover = null; redraw(); } });
+  canvas.addEventListener("dblclick", () => onView(null, null, true));
+}
+
+/* ---------- drawing ---------- */
+const shiftLabel = "Raman shift from the centre tooth (cm⁻¹)";
+function fullShift() { const sh = R.shifts; return [Math.min(sh[0], sh[sh.length - 1]), Math.max(sh[0], sh[sh.length - 1])]; }
+function mapCfg(k) {
+  const m = R.maps[k][sel.step], pix = $("yAxis").value === "pixel", sh = R.shifts, np = sh.length;
+  const own = $("scaleSel").value === "own";
+  let sc = 0; for (const kk of own ? [k] : ["comb", "one"]) sc = Math.max(sc, R.maxAbs[kk][sel.step]);
+  const [slo, shi] = fullShift(), vy = views.shift;
+  let ylo, yhi, view_y = null;
+  if (pix) { ylo = 0; yhi = np - 1; if (vy) { const a = nearestIndex(sh, vy[0]), b = nearestIndex(sh, vy[1]); view_y = [Math.min(a, b), Math.max(a, b)]; if (view_y[1] <= view_y[0]) view_y = null; } }
+  else { ylo = slo; yhi = shi; view_y = vy; }
+  const tau = m.tau, t0 = tau[0], dtau = tau[1] - tau[0], nt = m.nt;
+  const pumpX = R.fine, pumpY = R.pumpI[k];
+  return {
+    H: 440, key: `map|${k}|${R.version}|${sel.step}|${pix}|${own}`, kind: "div", scale: sc,
+    strip: { x: Array.from(pumpX, v => v / 1000), y: pumpY, probe: { t: sel.tau / 1000, fwhm: S.probe / 1000 } },
+    xlo: t0 / 1000, xhi: tau[nt - 1] / 1000, ylo, yhi, view: { x: views.tau, y: view_y },
+    colIndex: xv => { const n = Math.round((xv * 1000 - t0) / dtau); return n < 0 || n >= nt ? -1 : n; },
+    rowIndex: pix ? (yv => { const p = Math.round(yv); return p < 0 || p >= np ? -1 : p; }) : (yv => { const p = nearestIndex(sh, yv); return Math.abs(sh[p] - yv) > 2 * Math.abs(sh[Math.min(np - 1, p + 1)] - sh[Math.max(0, p - 1)]) + 1e-9 ? -1 : p; }),
+    value: (p, n) => m.G[p * nt + n],
+    xLabel: "delay (ps)", yLabel: pix ? "pixel" : "Raman shift (cm⁻¹)", cbLabel: "mOD",
+    sel: { x: sel.tau / 1000, y: pix ? pickedPixel() : R.shifts[pickedPixel()] },
+    title: `${k === "comb" ? S.nTeeth + " teeth" : "1 tooth"}, ${fmtG(S.steps[sel.step], 3)} fs steps`,
+    readout: (xv, yv) => {
+      const n = Math.max(0, Math.min(nt - 1, Math.round((xv * 1000 - t0) / dtau))), p = pix ? Math.max(0, Math.min(np - 1, Math.round(yv))) : nearestIndex(sh, yv);
+      return `τ = ${fmtG(tau[n] / 1000, 4)} ps   ${fmtF(sh[p], 1)} cm⁻¹ (pixel ${p})   ${fmtG(m.G[p * nt + n], 4)} mOD`;
+    },
+  };
+}
+function drawMaps() {
+  if (!R) return;
+  plot2D({ box: "mapBoxC", canvas: "mapC" }, mapCfg("comb"));
+  plot2D({ box: "mapBox1", canvas: "map1" }, mapCfg("one"));
+}
+function drawSpec() {
+  const mode = $("specSel").value, p = pickedPixel();
+  let a, b, yl;
+  if (mode === "int") { a = R.ints.comb[sel.step]; b = R.ints.one[sel.step]; yl = "mOD·ps"; }
+  else { const n = nearestIndex(R.grids[sel.step], sel.tau); a = R.shifts.map((_, q) => R.maps.comb[sel.step].G[q * R.grids[sel.step].length + n]); b = R.shifts.map((_, q) => R.maps.one[sel.step].G[q * R.grids[sel.step].length + n]); yl = "mOD"; }
+  const x = R.shifts;
+  $("specCaption").innerHTML = mode === "int"
+    ? `Raman gain summed over all delays (trapezoid rule, ${fmtG(S.steps[sel.step], 3)} fs steps). One tooth gives each band once, with FWHM Γ̃ + 1/(2π<i>c</i>τ<sub>p</sub>). ${S.nTeeth} teeth give every band ${S.nTeeth} times, ${fmtG(S.fsr, 3)} cm⁻¹ apart, with heights in the ratio of the tooth intensities; the beats largely cancel in the sum.`
+    : `Raman gain at τ = ${fmtG(R.grids[sel.step][nearestIndex(R.grids[sel.step], sel.tau)] / 1000, 4)} ps (the picked delay). Here the beating terms do not cancel: the side copies can be negative or larger than in the time integral.`;
+  plot1D("spec", {
+    H: 320, xLabel: shiftLabel, yLabel: yl, xName: "ν̃", view: views.shift,
+    series: [{ x, y: a, color: COL.comb, name: S.nTeeth + " teeth" }, { x, y: b, color: COL.one, name: "1 tooth" }],
+    vlines: [{ x: R.shifts[p] }], title: `picked: ${fmtF(R.shifts[p], 1)} cm⁻¹ (pixel ${p})`,
+  });
+  renderIntTable();
+}
+function drawSlice() {
+  const p = pickedPixel(), g = R.grids[sel.step], nt = g.length;
+  const mc = modelTrace(R.E.comb, R.C.comb, p), m1 = modelTrace(R.E.one, R.C.one, p);
+  const fx = Array.from(R.fine, v => v / 1000), gx = Array.from(g, v => v / 1000);
+  const dc = R.maps.comb[sel.step].G.subarray(p * nt, (p + 1) * nt), d1 = R.maps.one[sel.step].G.subarray(p * nt, (p + 1) * nt);
+  $("bandInfo").textContent = `pixel ${p}, ${fmtF(R.shifts[p], 2)} cm⁻¹; dots every ${fmtG(S.steps[sel.step], 3)} fs`;
+  if (document.activeElement !== $("bandN")) $("bandN").value = fmtF(R.shifts[p], 1).replace("−", "-");
+  plot1D("slice", {
+    H: 300, xLabel: "delay (ps)", yLabel: "mOD", xName: "τ", view: views.tau,
+    series: [
+      { x: fx, y: mc, color: COL.comb, width: 1.1, name: S.nTeeth + " teeth" },
+      { x: fx, y: m1, color: COL.one, width: 1.1, name: "1 tooth" },
+      { x: gx, y: dc, color: COL.comb, line: false, dots: true },
+      { x: gx, y: d1, color: COL.one, line: false, dots: true },
+    ],
+    vlines: [{ x: sel.tau / 1000 }],
+    title: `${fmtF(R.shifts[p], 1)} cm⁻¹ (pixel ${p})`,
+  });
+}
+function drawTF() {
+  const leg = $("tfLegend");
+  if (!TF || !R || TF.version !== R.version) { leg.innerHTML = ""; plot1D("tf", { H: 360, series: [], empty: "Computing…", xLabel: "" }); return; }
+  const show = $("tfShow").value, raw = $("tfRaw").checked, series = [];
+  let peak = 0; for (const v of tfSeries(TF.items[0].interp, show)) peak = Math.max(peak, Math.abs(v));
+  const integ = R.ints[TF.k][0]; let ipk = 0; for (const v of integ) ipk = Math.max(ipk, Math.abs(v));
+  series.push({ x: R.shifts, y: Array.from(integ, v => ipk ? v / ipk * peak : 0), color: "#999", width: 1.2, dash: [5, 3], name: "time integral (scaled)" });
+  TF.items.forEach((it, i) => {
+    series.push({ x: it.interp.nu, y: tfSeries(it.interp, show), color: STEP_COL[i], width: 1.3, name: `${fmtG(S.steps[i], 3)} fs` });
+    if (raw) series.push({ x: it.raw.nu, y: tfSeries(it.raw, show), color: STEP_COL[i], width: 1, dash: [4, 3], name: `${fmtG(S.steps[i], 3)} fs, no interp.` });
+  });
+  leg.innerHTML = TF.items.map((_, i) => `<span><svg width="26" height="10"><line x1="0" y1="5" x2="26" y2="5" stroke="${STEP_COL[i]}" stroke-width="1.5"/></svg>${esc(fmtG(S.steps[i], 3))} fs</span>`).join("") +
+    (raw ? `<span><svg width="26" height="10"><line x1="0" y1="5" x2="26" y2="5" stroke="#000" stroke-width="1" stroke-dasharray="4 3"/></svg>without interpolation</span>` : "") +
+    `<span><svg width="26" height="10"><line x1="0" y1="5" x2="26" y2="5" stroke="#999" stroke-width="1.2" stroke-dasharray="5 3"/></svg>time integral, scaled to the same peak</span>`;
+  const tv = views.shift ? [Math.max(TF.g.nuLo, views.shift[0]), Math.min(TF.g.nuHi, views.shift[1])] : null;
+  plot1D("tf", {
+    H: 360, xLabel: "ν from the delay scan (cm⁻¹)", yLabel: show === "abs" ? "|T| (mOD)" : "Re T (mOD)", xName: "ν", view: tv && tv[1] > tv[0] ? tv : null,
+    series, vlines: [{ x: R.shifts[pickedPixel()] }], title: `${TF.k === "comb" ? S.nTeeth + " teeth" : "1 tooth"}, interpolated to ${fmtG(TF.dt, 3)} fs`,
+  });
+  const n = TF.k === "comb" ? S.nTeeth : 1;
+  const steps = S.steps.map(v => fmtG(v, 3)).join(", ") + " fs";
+  $("tfCaption").innerHTML = (S.noise > 0
+    ? `Without noise the step sizes (${steps}) give the same spectrum; with noise each has its own: for the same noise per delay point the noise in T grows as √Δτ (the same total acquisition time gives the same noise). `
+    : `The step sizes (${steps}) lie on top of each other: each pixel's trace changes slowly (${n > 1 ? "beats at multiples of " + fmtG(S.fsr, 3) + " cm⁻¹" : "no beats"}, a rise about as long as the probe), so every step samples it, and the pixel frequency is added on the fine grid. `) +
+    (n > 1 ? `With ${n} teeth each band comes back ${3 * n - 2} times, ${fmtG(S.fsr, 3)} cm⁻¹ apart (Ω̃ + kΔν̃, k = −${(3 * n - 3) / 2} … ${(3 * n - 3) / 2}): a beat between the copies of teeth j and l lands on copy l's shift and, because each trace is real, also on the mirror side. The outer peaks are not in the time integral.` :
+      `With one tooth each band comes back once, broadened by the pump decay (Lorentzian FWHM 1/(π<i>c</i>τ<sub>p</sub>) = ${fmtG(1 / (Math.PI * C_CM_FS * S.tauPs * 1000), 3)} cm⁻¹).`) +
+    ` Tick “without interpolation” to see the folding when the pixel frequency is added on the measured grid.`;
+}
+function drawSheared() {
+  if (!TF || !R || TF.version !== R.version) { const { ctx, W } = prepCanvas($("shBox"), $("shCanvas"), 420); ctx.fillStyle = "#555"; ctx.textAlign = "center"; ctx.fillText("Computing…", W / 2, 210); plots.shCanvas = {}; return; }
+  if (TF.shStep !== sel.step) computeSheared();
+  const sm = TF.sheared, g = TF.g, nu0 = sm.nu[0], dnu = sm.nu[1] - sm.nu[0], nn = sm.nNu, rs = sm.rowShift;
+  let mx = 0; for (const v of sm.Z) mx = Math.max(mx, v);
+  const vx = views.shift ? [Math.max(g.nuLo, views.shift[0] - (views.shift[1] - views.shift[0]) * 0.15), Math.min(g.nuHi, views.shift[1] + (views.shift[1] - views.shift[0]) * 0.15)] : null;
+  const [slo, shi] = fullShift();
+  plot2D({ box: "shBox", canvas: "shCanvas" }, {
+    H: 420, key: `sh|${TF.shVersion}`, kind: "seq", scale: mx,
+    xlo: g.nuLo, xhi: g.nuHi, ylo: slo, yhi: shi, view: { x: views.tf || vx, y: views.shift },
+    colIndex: xv => { const j = Math.round((xv - nu0) / dnu); return j < 0 || j >= nn ? -1 : j; },
+    rowIndex: yv => nearestIndex(rs, yv),
+    value: (r, j) => sm.Z[r * nn + j],
+    xLabel: "beat frequency + pixel Raman shift (cm⁻¹)", yLabel: "pixel Raman shift (cm⁻¹)", cbLabel: "|F|", diag: true,
+    sel: { y: R.shifts[pickedPixel()] }, title: `${TF.k === "comb" ? S.nTeeth + " teeth" : "1 tooth"}, ${fmtG(S.steps[sel.step], 3)} fs steps`,
+    readout: (xv, yv) => { const r = nearestIndex(rs, yv), j = Math.max(0, Math.min(nn - 1, Math.round((xv - nu0) / dnu))); return `ν = ${fmtF(sm.nu[j], 1)}   pixel at ${fmtF(rs[r], 1)}   beat ${fmtF(sm.nu[j] - rs[r], 1)} cm⁻¹   |F| ${fmtG(sm.Z[r * nn + j], 3)}`; },
+  });
+}
+function drawById(id) {
+  if (!R) return;
+  if (id === "mapC" || id === "map1") drawMaps(); else if (id === "spec") drawSpec(); else if (id === "slice") drawSlice(); else if (id === "tf") drawTF(); else if (id === "shCanvas") drawSheared();
+}
+function drawAll() { if (!R) return; drawMaps(); drawSpec(); drawSlice(); drawTF(); drawSheared(); if (TF) renderTFTable(); }
+
+/* ---------- picking and zoom ---------- */
+function pickShift(v) { sel.shift = v; drawAll(); }
+function setShiftView(v) { views.shift = v; drawMaps(); drawSpec(); drawTF(); drawSheared(); }
+wire1D("spec", setShiftView, pickShift);
+wire1D("slice", v => { views.tau = v; drawMaps(); drawSlice(); }, t => { sel.tau = t * 1000; drawAll(); });
+wire1D("tf", setShiftView, pickShift);
+for (const id of [{ box: "mapBoxC", canvas: "mapC" }, { box: "mapBox1", canvas: "map1" }]) {
+  wire2D(id, (xr, yr, reset) => {
+    if (reset) { views.tau = null; views.shift = null; }
+    else {
+      views.tau = xr;
+      if (yr) { if ($("yAxis").value === "pixel") { const a = R.shifts[Math.max(0, Math.round(yr[0]))], b = R.shifts[Math.min(R.shifts.length - 1, Math.round(yr[1]))]; views.shift = [Math.min(a, b), Math.max(a, b)]; } else views.shift = yr; }
+    }
+    drawAll();
+  }, v => { sel.tau = v.x * 1000; sel.shift = $("yAxis").value === "pixel" ? R.shifts[Math.max(0, Math.min(R.shifts.length - 1, Math.round(v.y)))] : v.y; drawAll(); });
+}
+wire2D({ box: "shBox", canvas: "shCanvas" }, (xr, yr, reset) => { if (reset) { views.tf = null; views.shift = null; } else { views.tf = xr; if (yr) views.shift = yr; } drawAll(); }, v => pickShift(v.y));
+
+/* ---------- downloads: plain browser download; inside a claude.ai preview, the viewer's downloads capability (as a .zip) ---------- */
+let saver = null;
+if (window.claude && typeof window.claude.use === "function") window.claude.use("downloads").then(d => { saver = d; }, () => {});
+function download(name, text) {
+  const bytes = new TextEncoder().encode(text);
+  if (saver) { saver.save({ filename: name.replace(/\.\w+$/, ".zip"), data: zipStore([{ name, data: bytes }]) }).catch(e => { if (e && e.code !== "declined") $("dlNote").textContent = `Not saved (${e.code || e}).`; }); return; }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([bytes], { type: "text/plain" }));
+  a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+}
+function noteText(extra) {
+  return [`Etalon-comb FSRS delay scan (simulated)`, `tauP=${S.tauPs} ps; tooth spacing=${S.fsr} cm-1; side-tooth intensity=${S.sideI}; teeth=${S.nTeeth} and 1; probe FWHM=${S.probe} fs`,
+    `delays ${S.t0} to ${S.t1} ps; step=${S.steps[sel.step]} fs; noise=${S.noise} mOD`, `calibration c0..c3=${S.cal.join(", ")}; pixels=${S.nPix}`,
+    `bands (pos, gain mOD, FWHM): ${S._bands.map(b => `${b.pos},${b.gain},${b.fwhm}`).join("; ")}`].concat(extra || []).join("\n");
+}
+$("dlScan").addEventListener("click", () => {
+  if (!R) return;
+  const i = sel.step, g = R.grids[i], st = S.steps[i], p = pickedPixel(), tag = String(st).replace(/\./g, "p");
+  const blocks = [
+    { matrix: { name: `mapComb_${tag}fs`, data: R.maps.comb[i].G, np: R.maps.comb[i].np, nt: g.length, x0: g[0], dx: st, xUnits: "fs", dataUnits: "mOD", note: noteText(`${S.nTeeth} teeth; rows = delay, columns = pixel`) } },
+    { matrix: { name: `mapOne_${tag}fs`, data: R.maps.one[i].G, np: R.maps.one[i].np, nt: g.length, x0: g[0], dx: st, xUnits: "fs", dataUnits: "mOD", note: noteText("1 tooth; rows = delay, columns = pixel") } },
+    { waves: [{ name: "ramanShift", data: R.shifts, dataUnits: "cm-1", note: "calibration: Raman shift of every pixel" },
+      { name: `intComb_${tag}fs`, data: R.ints.comb[i], dataUnits: "mOD ps", note: noteText("time integral, trapezoid rule") },
+      { name: `intOne_${tag}fs`, data: R.ints.one[i], dataUnits: "mOD ps", note: noteText("time integral, trapezoid rule") }] },
+    { waves: [{ name: `traceComb_${tag}fs`, data: R.maps.comb[i].G.subarray(p * g.length, (p + 1) * g.length), x0: g[0], dx: st, xUnits: "fs", dataUnits: "mOD", note: noteText(`pixel ${p}, ${R.shifts[p]} cm-1, ${S.nTeeth} teeth`) },
+      { name: `traceOne_${tag}fs`, data: R.maps.one[i].G.subarray(p * g.length, (p + 1) * g.length), x0: g[0], dx: st, xUnits: "fs", dataUnits: "mOD", note: noteText(`pixel ${p}, ${R.shifts[p]} cm-1, 1 tooth`) }] },
+  ];
+  download(`etalon_comb_scan_${tag}fs.itx`, writeITX(blocks));
+});
+$("dlTf").addEventListener("click", () => {
+  if (!TF) return;
+  const kn = TF.k === "comb" ? "Comb" : "One", blocks = [];
+  TF.items.forEach((it, i) => {
+    const tag = String(S.steps[i]).replace(/\./g, "p"), n = noteText([`delay to frequency, ${TF.k === "comb" ? S.nTeeth + " teeth" : "1 tooth"}, ${S.steps[i]} fs steps, spline to ${TF.dt} fs; T(nu) = c*int dt exp(-i2pi c nu t) sum_p dnu_p G_p(t) exp(+i2pi c nu_p t)`]);
+    blocks.push({ waves: [{ name: `T${kn}Re_${tag}fs`, data: it.interp.re, x0: it.interp.nu[0], dx: it.interp.dnu, xUnits: "cm-1", dataUnits: "mOD", note: n },
+      { name: `T${kn}Im_${tag}fs`, data: it.interp.im, x0: it.interp.nu[0], dx: it.interp.dnu, xUnits: "cm-1", dataUnits: "mOD", note: n }] });
+  });
+  download(`etalon_comb_delay_to_frequency_${TF.k}.itx`, writeITX(blocks));
+});
+
+/* ---------- wiring ---------- */
+for (const f of FIELDS) {
+  $(f.num).addEventListener("input", () => { if (f.range && $(f.num).value.trim() !== "") $(f.range).value = $(f.num).value; schedule(); });
+  $(f.num).addEventListener("change", () => schedule(0));
+  if (f.range) $(f.range).addEventListener("input", () => { $(f.num).value = $(f.range).value; schedule(120); });
+}
+$("nTeeth").addEventListener("change", () => schedule(0));
+$("bandsT").addEventListener("input", () => schedule(400));
+$("reset").addEventListener("click", () => {
+  S = JSON.parse(JSON.stringify(DEF)); sel.shift = 801; sel.tau = 300; sel.step = 0; views.shift = views.tau = views.tf = null;
+  for (const [id, v] of [["yAxis", "shift"], ["scaleSel", "shared"], ["specSel", "int"], ["tfPump", "comb"], ["tfShow", "re"]]) $(id).value = v;
+  $("tfDt").value = "1"; $("tfDt").removeAttribute("aria-invalid"); $("tfRaw").checked = false;
+  stateToFields(); readInputs(true); update();
+});
+$("stepSel").addEventListener("change", () => { sel.step = Number($("stepSel").value); drawAll(); });
+$("yAxis").addEventListener("change", drawMaps);
+$("scaleSel").addEventListener("change", drawMaps);
+$("specSel").addEventListener("change", drawSpec);
+$("mapFull").addEventListener("click", () => { views.tau = null; views.shift = null; drawAll(); });
+$("specFull").addEventListener("click", () => setShiftView(null));
+$("sliceFull").addEventListener("click", () => { views.tau = null; drawMaps(); drawSlice(); });
+$("tfFull").addEventListener("click", () => { views.tf = null; setShiftView(null); });
+// ±(the comb's reach + a margin) around the picked band, so every copy and beat of it is in view
+const zoomBand = () => { const w = Math.max(60, 1.5 * (S.nTeeth - 1) * S.fsr + 60), c0 = R.shifts[pickedPixel()]; views.tf = null; setShiftView([c0 - w, c0 + w]); };
+$("specZoom").addEventListener("click", zoomBand);
+$("tfZoom").addEventListener("click", zoomBand);
+$("bandN").addEventListener("change", () => { const v = Number($("bandN").value); if (Number.isFinite(v)) pickShift(v); });
+$("tfPump").addEventListener("change", scheduleTF);
+$("tfDt").addEventListener("change", scheduleTF);
+$("tfShow").addEventListener("change", () => { drawTF(); renderTFTable(); });
+$("tfRaw").addEventListener("change", drawTF);
+let lastW = 0;
+new ResizeObserver(() => { const w = document.querySelector("main").clientWidth; if (w && w !== lastW) { lastW = w; drawAll(); } }).observe(document.querySelector("main"));
+
+S = JSON.parse(JSON.stringify(DEF));
+$("tfDt").value = "1";
+stateToFields();
+readInputs(true);
+update();
+})();
+</script>
+</body>
+</html>

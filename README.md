@@ -65,6 +65,12 @@ added back after. On the notes' simulation the page reproduces their numbers (te
 The usual recipe there: exclude the solute bands, cubic baseline subtracted with the solvent, Taylor 2nd order, HSVD at the
 cautious default rank, Iterate on when the shift is more than about a tenth of a band width.
 
+## Etalon-comb FSRS delay scan
+
+`etalon-comb/index.html` is a second page in this repository: a simulated FSRS delay scan with an etalon-comb Raman pump (three
+teeth and one), the time-integrated spectrum in mOD·ps, band delay traces and a delay-to-frequency transform at 6, 10 and 15 fs
+steps. See [`etalon-comb/README.md`](etalon-comb/README.md); its tests run with `node etalon-comb/tests/validate.mjs`.
+
 ## Use
 
 Open `index.html` in a browser. It needs no server, no build step and no network. To publish it, serve the repository
@@ -76,6 +82,7 @@ root from any static host, for example GitHub Pages with "Deploy from a branch" 
 |---|---|
 | `index.html` | the app: markup, the core (`<script id="core">`: Igor readers and writers, numerics, all methods), the UI and the equations |
 | `tests/validate.mjs` | checks the core inside `index.html` |
+| `etalon-comb/` | the etalon-comb FSRS delay-scan page, its README and its tests |
 
 ## Tests
 
